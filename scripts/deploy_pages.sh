@@ -5,16 +5,15 @@
 #   ./scripts/deploy_pages.sh
 #
 # 环境变量：
-#   TIDEWATCH_REMOTE  默认 git@github.com:nomiga-ww/tidewatch.git
+#   TIDEWATCH_REMOTE  默认 https://github.com/jyc-work/tidewatch.git
 #
 # 说明：
 #   - 用独立的临时 git 仓库推 gh-pages，避免污染主分支历史
 #   - 推送前做页面数守门（宁可停更，不可发布半成品）
-#   - SSH key 决定账号：默认 git@github.com 走 id_ed25519 -> nomiga-ww
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-REMOTE="${TIDEWATCH_REMOTE:-git@github.com:nomiga-ww/tidewatch.git}"
+REMOTE="${TIDEWATCH_REMOTE:-https://github.com/jyc-work/tidewatch.git}"
 MIN_PAGES="${TIDEWATCH_MIN_PAGES:-6}"
 
 [ -d dist ] || { echo "❌ dist/ 不存在，请先执行 render --publish"; exit 1; }

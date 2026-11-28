@@ -16,12 +16,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..http import HttpClient
+from .base import Kline
 
 _HOSTS = ["datacenter-web.eastmoney.com"]
 _PATH = "/api/data/v1/get"
 # 行情/列表接口在 push2 域名（不是 datacenter-web）
 # 实测：clist 在 push2delay 上会 RemoteDisconnected，故不列它
 _QUOTE_HOSTS = ["push2.eastmoney.com"]
+_KL_HOSTS = ["push2his.eastmoney.com"]   # 历史 K 线
 _PAGE_SIZE = 500
 _REPORT = {
     "buy": "RPT_BILLBOARD_DAILYDETAILSBUY",
@@ -166,6 +168,28 @@ class EastmoneySource:
             if max_stocks is not None and len(out) >= max_stocks:
                 break
             page += 1
+        return out
+
+    # ---------------- 个股日 K（历史）----------------
+    def stock_kline(self, code: str, days: int = 60) -> list[Kline]:
+        """日 K（前复权），按时间升序。数据源 push2his。"""
+        mkt = "1" if code.startswith(("6", "9", "5")) else "0"
+        qs = (f"secid={mkt}.{code}&fields1=f1,f2,f3,f4,f5,f6"
+              f"&fields2=f51,f52,f53,f54,f55,f56,f57,f58"
+              f"&klt=101&fqt=1&end=20500101&lmt={days}")
+        path = f"/api/qt/stock/kline/get?{qs}"
+        f = self.http.get_with_fallback(_KL_HOSTS, path)
+        self.last_host = f.host
+        data = (f.json() or {}).get("data") or {}
+        out: list[Kline] = []
+        for line in data.get("klines") or []:
+            p = line.split(",")
+            if len(p) < 7:
+                continue
+            # 东财顺序：date,open,close,high,low,volume,amount,...
+            out.append(Kline(date=p[0], open=_f(p[1]), high=_f(p[3]),
+                             low=_f(p[4]), close=_f(p[2]),
+                             volume=_f(p[5]), amount=_f(p[6])))
         return out
 
     # ---------------- 涨跌停池 ----------------

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "table_scroll.html" import scroll_table %}
 {% block content %}
+<p class="eyebrow">{{ t["eyebrow.sectors"] }}</p>
 <h1>{{ t["sectors.title"] }}</h1>
 <p class="subtitle">{{ t["sectors.subtitle"] }}</p>
 {% if scope %}
@@ -12,38 +13,114 @@
 </p>
 {% endif %}
 
+{% if wb %}
+<div class="card sector-map-card">
+  <div class="section-heading">
+    <h2>{{ t["sectors.map_title"] }}</h2>
+    <div class="map-tools">
+      <span class="side">{{ t["sectors.map_hint"] }}</span>
+      <button type="button" class="map-expand" aria-label="{{ t['ui.expand'] }}" title="{{ t['ui.expand'] }}">⤢</button>
+    </div>
+  </div>
+  <div class="map-toolbar">
+    <div class="tb-group">
+      <button type="button" class="tb active" data-cat="all">{{ t["sectors.tb_all"] }}</button>
+      <button type="button" class="tb" data-cat="industry">{{ t["sectors.tb_industry"] }}</button>
+      <button type="button" class="tb" data-cat="concept">{{ t["sectors.tb_concept"] }}</button>
+    </div>
+    <div class="tb-group">
+      <button type="button" class="tb active" data-metric="r1">{{ t["sectors.col.ret1"] }}</button>
+      <button type="button" class="tb" data-metric="r5">{{ t["sectors.col.ret5"] }}</button>
+      <button type="button" class="tb" data-metric="r20">{{ t["sectors.col.ret20"] }}</button>
+    </div>
+    <div class="tb-group">
+      <button type="button" class="tb active" data-mode="scatter">{{ t["sectors.tb_scatter"] }}</button>
+      <button type="button" class="tb" data-mode="heat">{{ t["sectors.tb_heat"] }}</button>
+    </div>
+  </div>
+  <div class="sector-workbench">
+    <div class="sector-list-col">
+    <div class="list-toolbar">
+      <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
+      <span class="filter-count"></span>
+    </div>
+    <aside class="sector-list" aria-label="{{ t['sectors.map_title'] }}">
+      <div class="sl-head">
+        <button type="button" class="sl-sort" data-sort="name">{{ t["sectors.col.name"] }}<span class="sm"></span></button>
+        <button type="button" class="sl-sort" data-sort="r1">{{ t["sectors.col.ret1"] }}<span class="sm"></span></button>
+        <button type="button" class="sl-sort" data-sort="r20">{{ t["sectors.col.ret20"] }}<span class="sm"></span></button>
+        <button type="button" class="sl-sort" data-sort="stage">{{ t["sectors.col.stage"] }}<span class="sm"></span></button>
+      </div>
+      {% for s in wb %}
+      <a class="sl-row{% if wb_default and s.code == wb_default.code %} sel{% endif %}" href="{{ s.href }}" data-code="{{ s.code }}">
+        <span class="sl-name">{{ s.name }}</span>
+        <span class="sl-r num {{ s.cls1 }}">{{ s.ret1 }}</span>
+        <span class="sl-r num {{ s.cls20 }}">{{ s.ret20 }}</span>
+        <span class="badge {{ s.stage_cls }}">{{ s.stage }}</span>
+      </a>
+      {% endfor %}
+    </aside>
+    </div>
+
+    <div class="sector-map">{{ map_svg|safe }}</div>
+
+    <aside class="sector-inspector" id="inspector">
+      {% if wb_default %}
+      <div class="ins-head">
+        <div class="ins-name" id="ins-name">{{ wb_default.name }}</div>
+        <div class="code" id="ins-code">{{ wb_default.code }}</div>
+      </div>
+      <div class="ins-stage" id="ins-stage"><span class="badge {{ wb_default.stage_cls }}">{{ wb_default.stage }}</span></div>
+      <div class="ins-metrics">
+        <div class="ins-m"><span class="k">{{ t["sectors.col.ret1"] }}</span><span class="num {{ wb_default.cls1 }}" id="ins-r1">{{ wb_default.ret1 }}</span></div>
+        <div class="ins-m"><span class="k">{{ t["sectors.col.ret5"] }}</span><span class="num {{ wb_default.cls5 }}" id="ins-r5">{{ wb_default.ret5 }}</span></div>
+        <div class="ins-m"><span class="k">{{ t["sectors.col.ret20"] }}</span><span class="num {{ wb_default.cls20 }}" id="ins-r20">{{ wb_default.ret20 }}</span></div>
+        <div class="ins-m"><span class="k">{{ t["sectors.col.amount"] }}</span><span class="num" id="ins-amt">{{ wb_default.amount }}</span></div>
+      </div>
+      <div class="ins-spark" id="ins-spark">{{ wb_default.spark|safe }}</div>
+      <a class="ins-link" id="ins-link" href="{{ wb_default.href }}">{{ t["sectors.detail.open"] }}</a>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="sector-data">{{ wb_json|safe }}</script>
+{% endif %}
+
 {% if sectors %}
-{% call scroll_table(t["sectors.title"], t["table.swipe"]) %}
-<table class="data sector-list">
-  <thead>
-    <tr>
-      <th>{{ t["sectors.col.name"] }}</th>
-      <th>{{ t["sectors.col.ret1"] }}</th>
-      <th>{{ t["sectors.col.ret5"] }}</th>
-      <th>{{ t["sectors.col.ret20"] }}</th>
-      <th>{{ t["sectors.col.code"] }}</th>
-      <th>{{ t["sectors.col.close"] }}</th>
-      <th>{{ t["sectors.col.stage"] }}</th>
-      <th>{{ t["sectors.col.amount"] }}</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for s in sectors %}
-    <tr>
-      <td><a href="{{ prefix }}/sectors/{{ s.code }}/">{{ s.name }}</a></td>
-      <td class="num {{ s.cls1 }}">{{ s.ret1_text }}</td>
-      <td class="num {{ s.cls5 }}">{{ s.ret5_text }}</td>
-      <td class="num {{ s.cls20 }}">{{ s.ret20_text }}</td>
-      <td class="code">{{ s.code }}</td>
-      <td class="num">{{ s.close_text }}</td>
-      <td><span class="badge {{ s.stage_cls }}">{{ s.stage_text }}</span></td>
-      <td class="num">{{ s.amount_text }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endcall %}
-{% else %}
-<p class="subtitle">{{ t["empty"] }}</p>
+<details class="full-table">
+  <summary>{{ t["sectors.full_table"] }}</summary>
+  {% call scroll_table(t["sectors.title"], t["table.swipe"]) %}
+  <table class="data grid-t t-sectors">
+    <thead>
+      <tr>
+        <th>{{ t["sectors.col.name"] }}</th>
+        <th>{{ t["sectors.col.ret1"] }}</th>
+        <th>{{ t["sectors.col.ret5"] }}</th>
+        <th>{{ t["sectors.col.ret20"] }}</th>
+        <th>{{ t["sectors.col.code"] }}</th>
+        <th>{{ t["sectors.col.close"] }}</th>
+        <th>{{ t["sectors.col.stage"] }}</th>
+        <th>{{ t["sectors.col.amount"] }}</th>
+        <th data-nosort>{{ t["ui.trend"] }}</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in sectors %}
+      <tr data-code="{{ s.code }}">
+        <td><a href="{{ prefix }}/sectors/{{ s.code }}/">{{ s.name }}</a></td>
+        <td class="num {{ s.cls1 }}">{{ s.ret1_text }}</td>
+        <td class="num {{ s.cls5 }}">{{ s.ret5_text }}</td>
+        <td class="num {{ s.cls20 }}">{{ s.ret20_text }}</td>
+        <td class="code">{{ s.code }}</td>
+        <td class="num">{{ s.close_text }}</td>
+        <td><span class="badge {{ s.stage_cls }}">{{ s.stage_text }}</span></td>
+        <td class="num">{{ s.amount_text }}</td>
+        <td class="spark-cell">{{ s.spark|safe }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+</details>
 {% endif %}
 {% endblock %}

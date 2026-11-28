@@ -23,7 +23,7 @@
   {% if show_lang_switch %}<a class="lang-switch" href="{{ alt_url }}">{{ t["footer.switch"] }}</a>{% endif %}
 </header>
 
-<main>
+<main{% if current %} class="page-{{ current }}"{% endif %}>
 {% block content %}{% endblock %}
 </main>
 
@@ -33,5 +33,7 @@
   <div class="disc">{{ t["footer.disclaimer"] }}</div>
 </footer>
 <script src="{{ base_path }}/assets/sort.js" defer></script>
+<script src="{{ base_path }}/assets/filter.js" defer></script>
+<script src="{{ base_path }}/assets/map.js" defer></script>
 </body>
 </html>

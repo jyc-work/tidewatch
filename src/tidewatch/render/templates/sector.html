@@ -22,6 +22,14 @@
 </div>
 
 <div class="card">
+  <div class="section-heading">
+    <h2>{{ t["sectors.detail.trend"] }}</h2>
+    <span class="side">{{ t["sectors.detail.trend_note"] }}</span>
+  </div>
+  {% if s.kline %}{{ s.kline|safe }}{% else %}<p class="subtitle">{{ t["sectors.detail.no_kline"] }}</p>{% endif %}
+</div>
+
+<div class="card">
   <h2>{{ t["sectors.detail.members"] }}</h2>
   <p class="subtitle">{{ t["sectors.detail.nomembers"] }}</p>
 </div>

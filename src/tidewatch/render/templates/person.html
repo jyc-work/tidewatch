@@ -6,7 +6,13 @@
 <p class="subtitle">
   {{ s.full_name }}
   <span class="seat-tag {{ s.cls_css }}">{{ s.cls_text }}</span>
+  {% if s.cls == "retail" %}<span class="seat-tag seat-retail">⚠</span>{% endif %}
+  <span class="code">{{ s.code }}</span>
 </p>
+
+{% if s.cls == "retail" %}
+<p class="retail-warn">⚠ {{ t["people.retail_warn"] }}</p>
+{% endif %}
 
 <div class="card">
   <div class="metrics">
@@ -29,22 +35,23 @@
   <p class="subtitle">{{ t["people.detail.no_intro"] }}</p>
   {% endif %}
 
-  {% if s.tags %}
+  {% if s.style or s.tags %}
   <h2 style="margin-top:20px">{{ t["people.detail.style"] }}</h2>
-  <p>{% for tag in s.tags %}<span class="seat-tag">{{ tag }}</span> {% endfor %}</p>
+  {% if s.style %}<p>{{ s.style }}</p>{% endif %}
+  {% if s.tags %}<p>{% for tag in s.tags %}<span class="seat-tag">{{ tag }}</span> {% endfor %}</p>{% endif %}
+  <p class="subtitle">{{ t["people.detail.style_note"] }}</p>
   {% endif %}
 
+  {% if s.evidence %}
   <h2 style="margin-top:20px">{{ t["people.detail.evidence"] }}</h2>
   <table class="data evidence">
     <tbody>
-      <tr><td>{{ t["people.detail.identity"] }}</td>
-          <td>{{ s.identity_evidence or "-" }}</td></tr>
-      <tr><td>{{ t["people.detail.confidence"] }}</td>
-          <td>{{ s.confidence or "-" }}</td></tr>
-      <tr><td>activity</td><td>{{ s.activity_evidence or "-" }}</td></tr>
-      <tr><td>code</td><td class="code">{{ s.code }}</td></tr>
+      {% for e in s.evidence %}
+      <tr><td>{{ e.k }}</td><td>{{ e.v }}</td></tr>
+      {% endfor %}
     </tbody>
   </table>
+  {% endif %}
   <p class="subtitle" style="margin-top:12px">{{ t["people.note"] }}</p>
 </div>
 
@@ -52,17 +59,24 @@
   <h2>{{ t["people.detail.stocks"] }}</h2>
   {% if s.stocks %}
   {% call scroll_table(t["people.detail.stocks"]) %}
-  <table class="data">
+  <table class="data grid-t t-personstocks">
     <thead><tr>
+      <th>{{ t["sectors.col.name"] }}</th>
       <th>{{ t["sectors.col.code"] }}</th>
       <th>{{ t["people.col.buy"] }}</th>
       <th>{{ t["people.col.sell"] }}</th>
     </tr></thead>
     <tbody>
     {% for st in s.stocks %}
-      <tr><td class="code">{{ st.stock_code }}</td>
+      <tr>
+        <td>
+          {% if st.has_page %}<a href="{{ prefix }}/stocks/{{ st.stock_code }}/">{{ st.stock_name or st.stock_code }}</a>
+          {% else %}<a href="{{ st.trend_url }}" target="_blank" rel="noopener">{{ st.stock_name or st.stock_code }} ↗</a>{% endif %}
+        </td>
+        <td class="code">{{ st.stock_code }}</td>
         <td class="num">{{ st.buy_text }}</td>
-        <td class="num">{{ st.sell_text }}</td></tr>
+        <td class="num">{{ st.sell_text }}</td>
+      </tr>
     {% endfor %}
     </tbody>
   </table>

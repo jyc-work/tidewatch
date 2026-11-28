@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 {% from "table_scroll.html" import scroll_table %}
 {% block content %}
+<p class="eyebrow">{{ t["eyebrow.stocks"] }}</p>
 <h1>{{ t["stocks.title"] }}</h1>
 <p class="subtitle">{{ t["stocks.subtitle"] }}</p>
+<div class="list-toolbar">
+  <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
+  <span class="filter-count"></span>
+</div>
 
 {% if stocks %}
 {% call scroll_table(t["stocks.title"], t["table.swipe"]) %}
-<table class="data">
+<table class="data grid-t t-stocks">
   <thead>
     <tr>
       <th>{{ t["stocks.col.name"] }}</th>
@@ -18,6 +23,7 @@
       <th>{{ t["stocks.col.pe"] }}</th>
       <th>{{ t["stocks.col.pb"] }}</th>
       <th>{{ t["stocks.col.mcap"] }}</th>
+      <th data-nosort>{{ t["ui.trend"] }}</th>
     </tr>
   </thead>
   <tbody>
@@ -32,6 +38,7 @@
       <td class="num">{{ s.pe_text }}</td>
       <td class="num">{{ s.pb_text }}</td>
       <td class="num">{{ s.mcap_text }}</td>
+      <td class="spark-cell">{{ s.spark|safe }}</td>
     </tr>
   {% endfor %}
   </tbody>

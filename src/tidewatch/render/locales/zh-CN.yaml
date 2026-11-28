@@ -8,10 +8,39 @@ nav:
   people: 席位动向
   radar: 资金雷达
   lab: 实验室
+eyebrow:
+  home: A 股 · 收盘快照
+  sectors: 市场 · 板块
+  people: 资金 · 席位
+  stocks: 市场 · 个股
+  radar: 资金 · 雷达
+ui:
+  filter: 筛选名称或代码…
+  trend: 走势
+  expand: 放大图谱
 index:
   title: A 股市场图谱
   lead: 全市场行业板块的当日 / 5 日 / 20 日表现与强弱四段，每个交易日收盘后更新。
   enter: 进入板块图谱
+  dash:
+    m_sector: 行业板块
+    m_up: 涨停
+    m_break: 炸板
+    m_down: 跌停
+    m_strong: 强势股
+    stage_title: 板块强弱四段
+    pool_title: 资金雷达分布
+    ladder_title: 连板梯队
+    ladder_label: "{n} 板"
+    pool_up: 涨停
+    pool_break: 炸板
+    pool_down: 跌停
+    pool_strong: 强势
+    sector_title: 板块成交额 Top
+    seat_title: 席位买入 Top
+    stock_title: 个股成交额 Top
+    all: 查看全部 →
+    empty: 暂无数据
 sectors:
   title: 板块图谱
   subtitle: 按成交额排序 · 每个交易日收盘后更新
@@ -20,6 +49,14 @@ sectors:
   scope_concept: 概念板块
   scope_concept_note: （按资金净流入取前 100）
   scope_total: 共
+  map_title: 板块四象限图谱
+  map_hint: x=20日动量 · y=5日动量 · 圆点=成交额（点击联动）
+  tb_all: 全部
+  tb_industry: 行业
+  tb_concept: 概念
+  tb_scatter: 散点
+  tb_heat: 热力
+  full_table: 完整表格（可点表头排序）
   col:
     code: 代码
     name: 名称
@@ -31,11 +68,15 @@ sectors:
     amount: 成交额(亿)
   detail:
     back: ← 返回板块图谱
+    open: 查看完整详情 →
+    trend: 板块走势
+    trend_note: 最近 60 个交易日 · 本地 K 线
+    no_kline: 暂无 K 线数据
     metrics: 多窗口表现
     amount: 成交额
     stage: 强弱四段
     members: 成分股
-    nomembers: 该板块的成分股数据尚未接入（P1）。
+    nomembers: 成分股数据暂未接入（数据源受限，恢复后补充）。
 empty: 暂无数据
 stage:
   持续领涨: 持续领涨
@@ -60,12 +101,14 @@ people:
     net: 净额(亿)
     records: 上榜次数
   note: 席位≠特定自然人；类型为行为特征推断，别名来自社区讨论，均未经证实
+  retail_warn: 散户聚集通道（互联网开户集中），跟风买入易被套，请谨慎参考
   cls:
     hot_money: 游资
     quant_like: 量化
     foreign: 外资
     northbound: 北向
     institution: 机构
+    retail: 散户
     unknown: 其他
   detail:
     back: ← 返回席位动向
@@ -78,12 +121,41 @@ people:
     nomapping: 该席位尚未纳入社区别名映射
     about: 席位介绍
     style: 交易风格
+    style_note: 风格为公开社区讨论的归纳，未经官方证实，仅供研究参考
+    retail_intro: 东方财富证券等互联网开户散户资金的归集通道（市场俗称“拉萨天团”）。上榜频繁、单笔金额小、买卖分散，是众多散户的集合，亦混有部分量化高频资金，不代表某个游资或机构。
+    retail_style: 散户聚集通道：非单一主体，上榜频繁、金额分散，跟风参考价值有限。
     evidence: 证据
     identity: 身份
     confidence: 置信度
     no_intro: 该席位暂未收录介绍。类型为基于公开交易数据的推断，不代表真实身份。
     inferred: 该席位按公开交易数据归类为「{cls}」，交易风格见下。类型为行为特征推断，不代表真实身份。
     unclassified: 未分类席位（仅出现证据，无身份/风格推断）
+  ev:
+    label_activity: 出现证据
+    label_identity: 身份
+    label_method: 分类方法
+    label_confidence: 置信度
+    label_window: 实测窗口
+    label_source: 别名来源
+    activity:
+      measured: 实测上榜（窗口内出现且有买卖额）
+      none: 未实测
+    identity:
+      unknown: 未证实（不指向特定主体）
+      claimed: 社区声称（未经证实）
+      verified: 已证实
+    method:
+      rule: 名称规则判定
+      heuristic: 规则推断
+      community: 社区归纳
+      measured_stats: 实测统计
+    confidence:
+      low: 低
+      medium: 中
+      high: 高
+    alias_source:
+      community: 社区讨论
+      official: 官方
 
 radar:
   title: 资金雷达
@@ -126,8 +198,13 @@ stocks:
     back: ← 返回个股研究
     valuation: 估值
     metrics: 行情
+    trend: 走势
+    t_min: 分时
+    t_daily: 日K
+    t_weekly: 周K
+    t_monthly: 月K
+    trend_note: 最近 60 个交易日 · 本地 K 线
+    no_kline: 暂无 K 线数据（未抓取该股）
+    no_snapshot: 该股当日未纳入收盘快照，仅提供走势图（行情可能来自涨跌停池）
     na: 亏损 / 无数据
   note: 数据为收盘快照，非实时行情；不构成投资建议
-
-table:
-  swipe: 左右滑动表格，查看全部列

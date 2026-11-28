@@ -8,10 +8,39 @@ nav:
   people: Seats
   radar: Flow Radar
   lab: Lab
+eyebrow:
+  home: A-SHARES · CLOSE SNAPSHOT
+  sectors: MARKET · SECTORS
+  people: FLOW · SEATS
+  stocks: MARKET · STOCKS
+  radar: FLOW · RADAR
+ui:
+  filter: Filter by name or code…
+  trend: Trend
+  expand: Expand map
 index:
   title: China A-Share Market Atlas
   lead: Sector performance over 1 / 5 / 20 trading days with four-stage momentum, updated after each close.
   enter: Open Sector Atlas
+  dash:
+    m_sector: Sectors
+    m_up: Limit-up
+    m_break: Broken
+    m_down: Limit-down
+    m_strong: Strong
+    stage_title: Four-stage Momentum
+    pool_title: Flow Radar
+    ladder_title: Consecutive Boards
+    ladder_label: "{n} boards"
+    pool_up: Limit-up
+    pool_break: Broken
+    pool_down: Limit-down
+    pool_strong: Strong
+    sector_title: Top Sectors by Turnover
+    seat_title: Top Seats by Buy
+    stock_title: Top Stocks by Turnover
+    all: View all →
+    empty: No data
 sectors:
   title: Sector Atlas
   subtitle: Sorted by turnover · updated after each trading day's close
@@ -20,6 +49,14 @@ sectors:
   scope_concept: Concept sectors
   scope_concept_note: (top 100 by net capital inflow)
   scope_total: Total
+  map_title: Sector Quadrant Map
+  map_hint: x = 20-day momentum · y = 5-day momentum · dot = turnover (click to link)
+  tb_all: All
+  tb_industry: Industry
+  tb_concept: Concept
+  tb_scatter: Scatter
+  tb_heat: Heat
+  full_table: Full table (click headers to sort)
   col:
     code: Code
     name: Sector
@@ -31,11 +68,15 @@ sectors:
     amount: Turnover (100M CNY)
   detail:
     back: ← Back to Sector Atlas
+    open: View full detail →
+    trend: Sector Trend
+    trend_note: Last 60 trading days · local K-line
+    no_kline: No K-line data
     metrics: Multi-window Performance
     amount: Turnover
     stage: Stage
     members: Constituents
-    nomembers: Constituent data is not wired up yet (P1).
+    nomembers: Constituent data is not wired up yet (source temporarily unavailable).
 empty: No data
 stage:
   持续领涨: Sustained Leadership
@@ -60,12 +101,14 @@ people:
     net: Net (100M)
     records: Appearances
   note: A seat is not a specific person; types are behavior-based inference; aliases come from community discussion, all unverified
+  retail_warn: Retail-trading hub (online-account concentration); chasing such flows is risky
   cls:
     hot_money: Hot Money
     quant_like: Quant-like
     foreign: Foreign
     northbound: Northbound
     institution: Institution
+    retail: Retail
     unknown: Other
   detail:
     back: ← Back to seats
@@ -78,12 +121,41 @@ people:
     nomapping: This seat is not yet in the community alias mapping
     about: About
     style: Trading Style
+    style_note: Style summarized from public community discussion, unverified, for reference only
+    retail_intro: 'Aggregation channel for retail accounts opened online (the "Lhasa legion"), with some quant high-frequency flow mixed in. Frequent appearances, small tickets and dispersed flow — a crowd of retail investors, not a single hot-money player.'
+    retail_style: 'Retail aggregation channel: not one entity, frequent appearances, dispersed amounts; limited value to follow.'
     evidence: Evidence
     identity: Identity
     confidence: Confidence
     no_intro: No profile for this seat yet. Types are inferred from public trading data and do not represent identity.
     inferred: Classified as "{cls}" based on public trading data; style tags below. Behavior-based inference, not identity.
     unclassified: Unclassified seat (appearance evidence only, no identity/style inference)
+  ev:
+    label_activity: Appearance
+    label_identity: Identity
+    label_method: Classification
+    label_confidence: Confidence
+    label_window: Measured Window
+    label_source: Alias Source
+    activity:
+      measured: Measured (appeared in window with amounts)
+      none: Not measured
+    identity:
+      unknown: Unverified (not tied to a specific entity)
+      claimed: Community-claimed (unverified)
+      verified: Verified
+    method:
+      rule: Name rule
+      heuristic: Rule-based inference
+      community: Community summary
+      measured_stats: Measured stats
+    confidence:
+      low: Low
+      medium: Medium
+      high: High
+    alias_source:
+      community: Community discussion
+      official: Official
 
 radar:
   title: Flow Radar
@@ -121,8 +193,13 @@ stocks:
     back: ← Back to Stock Research
     valuation: Valuation
     metrics: Quotes
+    trend: Trend
+    t_min: Intraday
+    t_daily: Daily
+    t_weekly: Weekly
+    t_monthly: Monthly
+    trend_note: Last 60 trading days · local K-line
+    no_kline: No K-line data (not fetched)
+    no_snapshot: Not in today's close snapshot; only the trend chart (and limit-up pool quote if any) is shown
     na: Loss / n/a
   note: Close snapshot, not real-time quotes; not investment advice
-
-table:
-  swipe: Swipe the table to see all columns

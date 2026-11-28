@@ -56,6 +56,32 @@ def cmd_run(args) -> int:
         print(f"status={result['status']} records={result['written']} by_pool={result['by_pool']}")
         return 0 if result["status"] in ("success", "skipped") else 1
 
+    if args.stage == "kline":
+        from .pipeline.kline import run_kline
+        target = resolve_target_date(args.date)
+        syms: list[str] = []
+        if args.codes:
+            for c in args.codes.split(","):
+                c = c.strip()
+                if c:
+                    syms.append(c if ":" in c else f"stock:{c}")
+        else:
+            for (sc,) in store.conn.execute(
+                    "SELECT sector_code FROM sector ORDER BY sector_code"):
+                syms.append(f"sector:{sc}")
+            for (sc,) in store.conn.execute(
+                    "SELECT stock_code FROM stock_daily WHERE trade_date=? "
+                    "ORDER BY COALESCE(amount,0) DESC LIMIT ?",
+                    (target, args.kline_limit)):
+                syms.append(f"stock:{sc}")
+        print(f"stage=kline symbols={len(syms)} days={args.kline_days}")
+        result = run_kline(store, http, symbols=syms, days=args.kline_days,
+                           force=args.force)
+        store.close()
+        print(f"status={result['status']} rows={result['written']} "
+              f"skipped={len(result['skipped'])}")
+        return 0 if result["status"] in ("success", "skipped") else 1
+
     if args.stage == "stocks":
         from .pipeline.stocks import run_stocks
         print(f"stage=stocks target={resolve_target_date(args.date)}")
@@ -153,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("run", help="执行数据管道")
     r.add_argument("--stage", default="sectors",
-                   choices=["sectors", "lhb", "radar", "stocks"])
+                   choices=["sectors", "lhb", "radar", "stocks", "kline"])
     r.add_argument("--category", default="industry", choices=["industry", "concept"])
     r.add_argument("--date", help="目标交易日 YYYY-MM-DD（默认最近已收盘交易日）")
     r.add_argument("--codes", help="逗号分隔的板块代码，覆盖 config.sample")
@@ -161,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--top", type=int, help="仅抓前 N 个（概念按资金净流入排序）")
     r.add_argument("--force", action="store_true", help="忽略幂等检查强制重跑")
     r.add_argument("--use-cache", action="store_true", help="优先读 data/raw 缓存（离线）")
+    r.add_argument("--kline-days", type=int, default=60, help="K 线抓取天数（默认 60）")
+    r.add_argument("--kline-limit", type=int, default=100,
+                   help="K 线默认抓取的个股数（按成交额 Top N，默认 100）")
     r.set_defaults(func=cmd_run)
 
     s = sub.add_parser("show", help="查看已落库的板块数据")

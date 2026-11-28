@@ -43,7 +43,19 @@
     rows.forEach(function (r) { tbody.appendChild(r); });
   }
 
+  function initRowLinks() {
+    // 整行可点击（one delegated listener per table，比每格一个 <a> 省 DOM）
+    document.querySelectorAll("table.rowlink").forEach(function (table) {
+      table.addEventListener("click", function (e) {
+        if (e.target.closest("a")) return;            // 单元格内链接优先
+        var tr = e.target.closest("tbody tr[data-href]");
+        if (tr) window.location.href = tr.getAttribute("data-href");
+      });
+    });
+  }
+
   function init() {
+    initRowLinks();
     var tables = document.querySelectorAll("table.data");
     tables.forEach(function (table) {
       var headRow = table.tHead && table.tHead.rows[0];

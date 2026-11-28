@@ -2,32 +2,33 @@
 {% block content %}
 <p class="subtitle"><a href="{{ prefix }}/stocks/">{{ t["stocks.detail.back"] }}</a></p>
 <h1>{{ s.name }}</h1>
-<p class="subtitle">{{ s.code }}</p>
+<p class="subtitle">{{ s.code }}{% if s.snapshot_missing %} · {{ t["stocks.detail.no_snapshot"] }}{% endif %}</p>
 
 <div class="card">
-  <h2>{{ t["stocks.detail.metrics"] }}</h2>
-  <div class="metrics">
-    <div class="metric"><div class="k">{{ t["stocks.col.close"] }}</div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">{{ t["stocks.col.close"] }}</div>
       <div class="v">{{ s.close_text }}</div></div>
-    <div class="metric"><div class="k">{{ t["stocks.col.pct"] }}</div>
+    <div class="kpi"><div class="k">{{ t["stocks.col.pct"] }}</div>
       <div class="v {{ s.cls }}">{{ s.pct_text }}</div></div>
-    <div class="metric"><div class="k">{{ t["stocks.col.amount"] }}</div>
+    <div class="kpi"><div class="k">{{ t["stocks.col.amount"] }}</div>
       <div class="v">{{ s.amount_text }}</div></div>
-    <div class="metric"><div class="k">{{ t["stocks.col.turnover"] }}</div>
+    <div class="kpi"><div class="k">{{ t["stocks.col.turnover"] }}</div>
       <div class="v">{{ s.turnover_text }}</div></div>
+    <div class="kpi"><div class="k">{{ t["stocks.col.pe"] }}</div>
+      <div class="v">{{ s.pe_text }}</div></div>
+    <div class="kpi"><div class="k">{{ t["stocks.col.pb"] }}</div>
+      <div class="v">{{ s.pb_text }}</div></div>
+    <div class="kpi"><div class="k">{{ t["stocks.col.mcap"] }}</div>
+      <div class="v">{{ s.mcap_text }}</div></div>
   </div>
 </div>
 
 <div class="card">
-  <h2>{{ t["stocks.detail.valuation"] }}</h2>
-  <div class="metrics">
-    <div class="metric"><div class="k">{{ t["stocks.col.pe"] }}</div>
-      <div class="v">{{ s.pe_text }}</div></div>
-    <div class="metric"><div class="k">{{ t["stocks.col.pb"] }}</div>
-      <div class="v">{{ s.pb_text }}</div></div>
-    <div class="metric"><div class="k">{{ t["stocks.col.mcap"] }}</div>
-      <div class="v">{{ s.mcap_text }}</div></div>
+  <div class="section-heading">
+    <h2>{{ t["stocks.detail.trend"] }}</h2>
+    <span class="side">{{ t["stocks.detail.trend_note"] }}</span>
   </div>
+  {% if s.kline %}{{ s.kline|safe }}{% else %}<p class="subtitle">{{ t["stocks.detail.no_kline"] }}</p>{% endif %}
 </div>
 
 <p class="subtitle">{{ t["stocks.note"] }}</p>

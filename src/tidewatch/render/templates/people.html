@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 {% from "table_scroll.html" import scroll_table %}
 {% block content %}
+<p class="eyebrow">{{ t["eyebrow.people"] }}</p>
 <h1>{{ t["people.title"] }}</h1>
 <p class="subtitle">{{ t["people.subtitle"] }}</p>
+<div class="list-toolbar">
+  <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
+  <span class="filter-count"></span>
+</div>
 
 {% if seats %}
 {% call scroll_table(t["people.title"], t["table.swipe"]) %}
-<table class="data">
+<table class="data grid-t t-people rowlink">
   <thead>
     <tr>
       <th>{{ t["people.col.seat"] }}</th>
@@ -19,8 +24,9 @@
   </thead>
   <tbody>
   {% for s in seats %}
-    <tr>
-      <td><a href="{{ prefix }}/people/{{ s.code }}/">{{ s.name }}</a></td>
+    {% set href = prefix + "/people/" + s.code + "/" %}
+    <tr data-href="{{ href }}">
+      <td><a href="{{ href }}">{{ s.name }}</a></td>
       <td><span class="seat-tag {{ s.cls_css }}">{{ s.cls_text }}</span></td>
       <td class="num">{{ s.buy_text }}</td>
       <td class="num">{{ s.sell_text }}</td>

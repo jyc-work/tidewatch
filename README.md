@@ -4,6 +4,8 @@ A 股市场图谱：**板块 / 游资 / 资金雷达**。
 每个交易日收盘后离线出数，生成静态页面发布到 CDN。
 
 > 设计文档：[DESIGN.md](DESIGN.md)（v0.6，含全部决策与验收合同）
+> 前端设计：[docs/frontend-design.md](docs/frontend-design.md)（对标 OpenBit）
+> 变更记录：[CHANGELOG.md](CHANGELOG.md)（每次需求 / 修改都追加）
 
 ## 快速开始
 

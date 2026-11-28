@@ -1,8 +1,86 @@
 {% extends "base.html" %}
 {% block content %}
+<p class="eyebrow">{{ t["eyebrow.home"] }}</p>
 <h1>{{ t["index.title"] }}</h1>
 <p class="lead">{{ t["index.lead"] }}</p>
-<div class="card">
-  <a href="{{ prefix }}/sectors/"><strong>{{ t["index.enter"] }} →</strong></a>
+
+{% if dash %}
+<div class="kpis">
+  {% for m in dash.metrics %}
+  <div class="kpi"><div class="k">{{ m.k }}</div><div class="v">{{ m.v }}</div></div>
+  {% endfor %}
 </div>
+
+<div class="dash-grid">
+  <div class="card">
+    <h2>{{ t["index.dash.stage_title"] }}</h2>
+    {% for x in dash.stages %}
+    <div class="bar-row"><span class="lbl">{{ x.label }}</span>
+      <span class="bar"><i class="{{ x.cls }}" style="width:{{ x.pct }}%"></i></span>
+      <span class="val">{{ x.n }}</span></div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>{{ t["index.dash.pool_title"] }}</h2>
+    {% for x in dash.pools %}
+    <div class="bar-row"><span class="lbl">{{ x.label }}</span>
+      <span class="bar"><i class="{{ x.cls }}" style="width:{{ x.pct }}%"></i></span>
+      <span class="val">{{ x.n }}</span></div>
+    {% endfor %}
+    {% if dash.ladder %}
+    <h2 style="margin-top:18px">{{ t["index.dash.ladder_title"] }}</h2>
+    {% for x in dash.ladder %}
+    <div class="bar-row"><span class="lbl">{{ x.label }}</span>
+      <span class="bar"><i style="width:{{ x.pct }}%"></i></span>
+      <span class="val">{{ x.n }}</span></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="dash-grid">
+  <div class="card">
+    <div class="section-heading">
+      <h2>{{ t["index.dash.sector_title"] }}</h2>
+      <a class="side" href="{{ prefix }}/sectors/">{{ t["index.dash.all"] }}</a>
+    </div>
+    {% for x in dash.sectors %}
+    <div class="bar-row"><span class="lbl"><a href="{{ prefix }}/sectors/{{ x.code }}/">{{ x.name }}</a></span>
+      <span class="bar"><i style="width:{{ x.pct }}%"></i></span>
+      <span class="val {{ x.cls }}">{{ x.ret_text }}</span>
+      <span class="val num">{{ x.v_text }}</span></div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="section-heading">
+      <h2>{{ t["index.dash.seat_title"] }}</h2>
+      <a class="side" href="{{ prefix }}/people/">{{ t["index.dash.all"] }}</a>
+    </div>
+    {% for x in dash.seats %}
+    <div class="bar-row"><span class="lbl"><a href="{{ prefix }}/people/{{ x.code }}/">{{ x.name }}</a></span>
+      <span class="bar"><i style="width:{{ x.pct }}%"></i></span>
+      <span class="val num">{{ x.v_text }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="dash-grid">
+<div class="card">
+  <div class="section-heading">
+    <h2>{{ t["index.dash.stock_title"] }}</h2>
+    <a class="side" href="{{ prefix }}/stocks/">{{ t["index.dash.all"] }}</a>
+  </div>
+  {% for x in dash.stocks %}
+  <div class="bar-row"><span class="lbl"><a href="{{ prefix }}/stocks/{{ x.code }}/">{{ x.name }}</a></span>
+    <span class="bar"><i style="width:{{ x.pct }}%"></i></span>
+    <span class="val {{ x.cls }}">{{ x.pct_text }}</span>
+    <span class="val num">{{ x.v_text }}</span></div>
+  {% endfor %}
+</div>
+</div>
+{% else %}
+<p class="subtitle">{{ t["index.dash.empty"] }}</p>
+{% endif %}
 {% endblock %}

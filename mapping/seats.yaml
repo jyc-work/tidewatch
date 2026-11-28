@@ -19,7 +19,7 @@
 #   identity_evidence  unknown | claimed | verified
 #       是否证实指向特定主体。未证实一律 unknown。
 #
-#   classification     hot_money | quant_like | foreign | northbound
+#   classification     hot_money | quant_like | foreign | northbound | retail
 #       行为特征分类（不是身份）。必须配 method + confidence。
 #
 # ============================ operatedept_code（v0.3 补齐） ============================
@@ -58,6 +58,7 @@ seats:
     stats: {buy_yi: 115.52, sell_yi: 28.89, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01&sort=TOTAL_BUYAMT"
     note: 国泰君安与海通合并后的存续名称。买卖比约 4:1。
+    style: "一线强势情绪游资；主线首板 + 连板接力为主，偏好高流动性趋势票，风控严格（3 板以上只接力、不锁仓），单笔体量大。"
 
   - operatedept_code: "10477800"
     name: 开源证券股份有限公司西安太华路证券营业部
@@ -72,6 +73,7 @@ seats:
     stats: {buy_yi: 155.58, sell_yi: 77.21, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01&sort=TOTAL_BUYAMT"
     note: 开源证券西安系，市场长期关注的游资通道。
+    style: "西安量化系（俗称“打板收割机”）；高频量化打板、以隔日兑现为主，常与开源西安西大街同进同出。"
 
   - operatedept_code: "10025390"
     name: 国泰海通证券股份有限公司北京知春路证券营业部
@@ -83,6 +85,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [题材, 中盘]
+    style: "一线趋势 + 短线合力游资；高频多策略，聚焦科技与绩优赛道，大额趋势接力，快进快出。"
     stats: {buy_yi: 41.90, sell_yi: 27.60, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -96,6 +99,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [打板, 小盘]
+    style: "新生代江浙一线游资；超短打板与赛道趋势重仓并行，题材爆发期集中买入、快进快出。"
     stats: {buy_yi: 29.31, sell_yi: 10.84, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -112,6 +116,7 @@ seats:
     stats: {buy_yi: 59.00, sell_yi: 5.29, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
     note: 买卖比约 11:1，结构偏单向买入。
+    style: "非传统单人游资；资金体量巨大（单笔可达十亿级），多账户集合特征明显，更接近机构化 / 量化通道。"
 
   - operatedept_code: "10134445"
     name: 国泰海通证券股份有限公司上海松江区中山东路证券营业部
@@ -123,6 +128,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [小盘]
+    style: "东南派短线游资代表；风格彪悍，以短线接力为主。"
     stats: {buy_yi: 24.78, sell_yi: 2.32, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -136,6 +142,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [单向买入]
+    style: "江浙游资席位之一，以短线题材炒作为主。"
     stats: {buy_yi: 15.11, sell_yi: 0.00, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -149,6 +156,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [题材]
+    style: "稳健派均衡短线；覆盖通信 / 半导体 / 中药等多赛道，擅长高低切换。"
     stats: {buy_yi: 12.40, sell_yi: 5.36, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -162,6 +170,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [题材]
+    style: "偏好大题材与大盘股，操作大气；常与深南东路协同，带游资 + 量化混合特征。"
     stats: {buy_yi: 11.49, sell_yi: 0.16, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -175,6 +184,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [打板]
+    style: "西安量化系“打板收割机”；高频量化打板、首板介入，与太华路联动。"
     stats: {buy_yi: 29.64, sell_yi: 8.62, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -188,6 +198,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [趋势]
+    style: "顶级趋势游资；擅长高成交额趋势票，格局较大，席位存在一定溢价。"
     stats: {buy_yi: 7.22, sell_yi: 3.81, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -201,6 +212,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [小盘]
+    style: "粤西 / 湛江帮合力游资；紧跟一线游资做热点抱团，偏好低位反转、趋势首板与大容量赛道。"
     stats: {buy_yi: 8.99, sell_yi: 9.29, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -214,6 +226,7 @@ seats:
     activity_evidence: measured
     identity_evidence: unknown
     tags: [题材]
+    style: "上海系大资金协同席位；常与其他顶级游资抱团同现。"
     stats: {buy_yi: 29.02, sell_yi: 30.51, window: "2026-06..09"}
     source_query: "RPT_OPERATEDEPT_ACTIVE?filter=ONLIST_DATE>=2026-06-01"
 
@@ -229,6 +242,7 @@ seats:
     identity_evidence: unknown
     tags: [大票, 趋势]
     note: 市场常与某知名游资关联，未证实；合并后可能已更名，需核对。
+    style: "江浙元老级顶级游资常用席位；偏好权重与大票，操作稳健中带霸气。"
 
   - operatedept_code: null
     name: 华鑫证券有限责任公司宁波分公司
@@ -241,6 +255,7 @@ seats:
     identity_evidence: unknown
     tags: [打板, 高频]
     note: 市场长期讨论的知名打板席位，未证实。
+    style: "宁波 / 桑田路系连板接力席位，市场传与知名游资关联。"
 
   - operatedept_code: "10274545"
     name: 华鑫证券有限责任公司上海分公司
@@ -253,6 +268,7 @@ seats:
     identity_evidence: unknown
     tags: [打板]
     note: 未证实。
+    style: "华鑫系打板席位；以底部首板 / 高频打板为主，风格与深圳荣超相近。"
 
   - operatedept_code: null
     name: 光大证券股份有限公司佛山季华六路证券营业部
@@ -265,6 +281,7 @@ seats:
     identity_evidence: unknown
     tags: [波段]
     note: 市场俗称“佛山系”相关，未证实。
+    style: "佛山系游资；擅长低位发掘、引导板块人气，隔日兑现倾向明显。"
 
   - operatedept_code: null
     name: 长江证券股份有限公司佛山普澜二路证券营业部
@@ -277,6 +294,7 @@ seats:
     identity_evidence: unknown
     tags: [波段]
     note: 未证实。
+    style: "佛山系游资（“佛山无影脚”相关）；低位首板 / 超跌反包，隔日兑现、次日易低开。"
 
   - operatedept_code: null
     name: 财通证券股份有限公司绍兴人民中路证券营业部
@@ -289,6 +307,7 @@ seats:
     identity_evidence: unknown
     tags: [题材]
     note: 未证实。
+    style: "绍兴本地游资；以短线题材炒作为主。"
 
   - operatedept_code: null
     name: 华福证券有限责任公司厦门湖滨南路证券营业部
@@ -301,6 +320,7 @@ seats:
     identity_evidence: unknown
     tags: [题材]
     note: 未证实。
+    style: "厦门本地游资；短线进出较快，市场对其格局评价偏弱。"
 
   - operatedept_code: "10030457"
     name: 中国银河证券股份有限公司厦门美湖路证券营业部
@@ -313,6 +333,7 @@ seats:
     identity_evidence: unknown
     tags: [题材]
     note: 未证实。
+    style: "厦门本地游资；频繁参与涨停板与短线题材。"
 
   - operatedept_code: "10142874"
     name: 华泰证券股份有限公司深圳益田路荣超商务中心证券营业部
@@ -325,30 +346,46 @@ seats:
     identity_evidence: unknown
     tags: [趋势]
     note: 未证实。
+    style: "深圳本土高频游资（俗称“割肉荣”）；上榜极频繁、快进快出，跟风风险较高。"
 
   - operatedept_code: "10495103"
     name: 东方财富证券股份有限公司拉萨团结路第二证券营业部
     alias: 拉萨团结路二部
     alias_source: community
-    classification: hot_money
-    classification_method: community
-    confidence: low
+    classification: retail
+    classification_method: rule
+    confidence: high
     activity_evidence: measured
     identity_evidence: unknown
-    tags: [散户聚集, 高频]
-    note: 市场常称“拉萨军团”，高频小额，更多被视为散户/量化混同通道。
+    tags: [散户聚集, 互联网开户, 高频]
+    note: 东方财富互联网开户散户资金的归集通道，市场俗称“拉萨天团”。上榜频繁、单笔金额小、买卖分散，是众多散户的集合，亦混有部分量化高频资金，不代表某个游资或机构。
+    style: "散户聚集通道：非单一主体，上榜频繁、金额分散，跟风参考价值有限。"
 
   - operatedept_code: "10472087"
     name: 东方财富证券股份有限公司拉萨东环路第二证券营业部
     alias: 拉萨东环路二部
     alias_source: community
-    classification: hot_money
-    classification_method: community
-    confidence: low
+    classification: retail
+    classification_method: rule
+    confidence: high
     activity_evidence: measured
     identity_evidence: unknown
-    tags: [散户聚集, 高频]
-    note: 同上。
+    tags: [散户聚集, 互联网开户, 高频]
+    note: 与拉萨团结路第二同为东方财富互联网开户散户的归集通道，市场俗称“拉萨天团”；非单一主体，亦混有部分量化高频资金。
+    style: "散户聚集通道：非单一主体，上榜频繁、金额分散，跟风参考价值有限。"
+
+  - operatedept_code: "10484371"
+    name: 东方财富证券股份有限公司拉萨团结路第一证券营业部
+    alias: 拉萨团结路一部
+    alias_source: community
+    classification: retail
+    classification_method: rule
+    confidence: high
+    activity_evidence: measured
+    identity_evidence: unknown
+    tags: [散户聚集, 互联网开户, 高频]
+    note: 东方财富互联网开户散户资金的归集通道，市场俗称“拉萨天团”。上榜频繁、单笔金额小、买卖分散，是众多散户的集合，亦混有部分量化高频资金，不代表某个游资或机构。
+    style: "散户聚集通道：非单一主体，上榜频繁、金额分散，跟风参考价值有限。"
 
   # ---- B. 量化/机构行为特征席位（quant_like）----
   - operatedept_code: "10135341"

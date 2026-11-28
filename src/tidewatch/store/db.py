@@ -119,6 +119,20 @@ CREATE TABLE IF NOT EXISTS limit_up (
   PRIMARY KEY (trade_date, stock_code, pool_type)
 );
 
+CREATE TABLE IF NOT EXISTS kline (
+  symbol          TEXT NOT NULL,      -- sector:881101 / stock:600000
+  trade_date      TEXT NOT NULL,
+  open            REAL,
+  high            REAL,
+  low             REAL,
+  close           REAL,
+  volume          REAL,
+  amount          REAL,
+  source_provider TEXT,
+  input_hash      TEXT,
+  PRIMARY KEY (symbol, trade_date)
+);
+
 CREATE TABLE IF NOT EXISTS run_ledger (
   run_id            TEXT PRIMARY KEY,
   task              TEXT NOT NULL,
@@ -150,6 +164,7 @@ CREATE TABLE IF NOT EXISTS publish (
 
 CREATE INDEX IF NOT EXISTS idx_sector_daily_date ON sector_daily (trade_date);
 CREATE INDEX IF NOT EXISTS idx_run_ledger_task ON run_ledger (task, trade_date, status);
+CREATE INDEX IF NOT EXISTS idx_kline_symbol ON kline (symbol, trade_date);
 """
 
 
@@ -387,6 +402,33 @@ class Store:
             ).fetchone()["c"]
         return self.conn.execute(
             "SELECT COUNT(*) c FROM limit_up WHERE trade_date=?", (trade_date,)
+        ).fetchone()["c"]
+
+    # ---------------- K 线历史（sparkline 数据源）----------------
+    def upsert_kline(
+        self, *, symbol: str, trade_date: str, open_: float, high: float,
+        low: float, close: float, volume: float, amount: float,
+        source_provider: str, input_hash: str,
+    ) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO kline (symbol, trade_date, open, high, low, "
+            "close, volume, amount, source_provider, input_hash) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (symbol, trade_date, open_, high, low, close, volume, amount,
+             source_provider, input_hash),
+        )
+
+    def recent_closes(self, symbol: str, limit: int = 20) -> list:
+        """按时间升序返回最近 N 个收盘价（用于 sparkline）。"""
+        rows = self.conn.execute(
+            "SELECT close FROM kline WHERE symbol=? ORDER BY trade_date DESC LIMIT ?",
+            (symbol, limit),
+        ).fetchall()
+        return [r["close"] for r in reversed(rows)]
+
+    def count_kline(self, symbol: str) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) c FROM kline WHERE symbol=?", (symbol,)
         ).fetchone()["c"]
 
     def ladder_distribution(self, trade_date: str) -> list:

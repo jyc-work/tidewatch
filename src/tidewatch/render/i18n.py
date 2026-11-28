@@ -4,6 +4,7 @@ URL 约定（DESIGN §7.4）：中文在根 `/`，英文在 `/en/`。
 """
 from __future__ import annotations
 
+from functools import cached_property
 from pathlib import Path
 
 import yaml
@@ -57,7 +58,7 @@ class I18n:
             return zh_name
         return (self._en.get(code) or {}).get("en") or zh_name
 
-    @property
+    @cached_property
     def flat(self) -> dict[str, str]:
         """展平嵌套字典，供模板用 t["site.name"] 形式访问。"""
         def walk(d: dict, prefix: str = "") -> dict[str, str]:
