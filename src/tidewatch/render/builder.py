@@ -235,19 +235,20 @@ class SiteBuilder:
                 "stage_text": i18n.stage(r["stage"]),
                 "stage_cls": STAGE_CLS.get(r["stage"] or "", ""),
                 "amount_text": _num((r["amount"] or 0) / 1e8),
-                "spark": self._spark_svg(f"sector:{r['sector_code']}"),
+                "spark": self._spark_svg(f"sector:{r['sector_code']}", trade_date),
             })
         return out
 
-    def _spark_svg(self, symbol: str, days: int = 20) -> str:
+    def _spark_svg(self, symbol: str, trade_date: str, days: int = 20) -> str:
         """内联 SVG 迷你走势（收盘价归一化）。无数据返回空串。"""
-        key = ("spark", symbol, days)
+        key = ("spark", symbol, trade_date, days)
         hit = self._cache.get(key)
         if hit is not None:
             return hit
         rows = self._q(
-            "SELECT close FROM kline WHERE symbol=? ORDER BY trade_date DESC LIMIT ?",
-            (symbol, days),
+            "SELECT close FROM kline WHERE symbol=? AND trade_date<=? "
+            "ORDER BY trade_date DESC LIMIT ?",
+            (symbol, trade_date, days),
         )
         closes = [r["close"] for r in reversed(rows) if r["close"] is not None]
         if len(closes) < 2:
@@ -295,21 +296,21 @@ class SiteBuilder:
                 "ret5": _pct(r["ret_5d"]), "cls5": _cls(r["ret_5d"]),
                 "ret20": _pct(r["ret_20d"]), "cls20": _cls(r["ret_20d"]),
                 "amount": _num((r["amount"] or 0) / 1e8),
-                "spark": self._spark_svg(f"sector:{code}"),
+                "spark": self._spark_svg(f"sector:{code}", trade_date),
                 "href": f"{prefix}/sectors/{code}/",
             })
         return out
 
-    def _kline_svg(self, symbol: str, w: int = 720, h: int = 240,
+    def _kline_svg(self, symbol: str, trade_date: str, w: int = 720, h: int = 240,
                    days: int = 60) -> str:
         """自绘暗色蜡烛图（数据来自 kline 表）。无数据返回空串。"""
-        key = ("kline_svg", symbol, w, h, days)
+        key = ("kline_svg", symbol, trade_date, w, h, days)
         hit = self._cache.get(key)
         if hit is not None:
             return hit
         rows = self._q(
             "SELECT trade_date, open, high, low, close FROM kline WHERE symbol=? "
-            "ORDER BY trade_date DESC LIMIT ?", (symbol, days))
+            "AND trade_date<=? ORDER BY trade_date DESC LIMIT ?", (symbol, trade_date, days))
         rows = list(reversed(rows))
         if len(rows) < 2:
             self._cache[key] = ""
@@ -788,7 +789,7 @@ class SiteBuilder:
                 "pb_text": f"{pb:.2f}" if pb else "-",
                 "mcap_text": f"{(r['total_mcap'] or 0) / 1e8:.0f}",
                 "market": _market_prefix(r["stock_code"]),
-                "spark": self._spark_svg(f"stock:{r['stock_code']}"),
+                "spark": self._spark_svg(f"stock:{r['stock_code']}", trade_date),
             })
         return out
 
@@ -810,6 +811,7 @@ class SiteBuilder:
 
     # ---------------- 构建 ----------------
     def build(self, trade_date: str, locales: tuple[str, ...] = SUPPORTED) -> dict:
+        self._cache.clear()
         if self.out.exists():
             shutil.rmtree(self.out)
         (self.out / "assets").mkdir(parents=True, exist_ok=True)
@@ -860,7 +862,7 @@ class SiteBuilder:
                              desc=f'{s["name"]} {s["ret1_text"]} / {s["ret5_text"]} / {s["ret20_text"]}',
                              path=f'/sectors/{s["code"]}/', trade_date=trade_date,
                              locales=locales, current="sectors")
-            s["kline"] = self._kline_svg(f"sector:{s['code']}")
+            s["kline"] = self._kline_svg(f"sector:{s['code']}", trade_date)
             dctx["s"] = s
             self._render("sector.html", base / "sectors" / s["code"] / "index.html", dctx)
             n += 1
@@ -907,7 +909,7 @@ class SiteBuilder:
                              desc=f'{s["name"]} {s["pct_text"]} PE:{s["pe_text"]}',
                              path=f'/stocks/{s["code"]}/', trade_date=trade_date,
                              locales=locales, current="stocks")
-            s["kline"] = self._kline_svg(f"stock:{s['code']}")
+            s["kline"] = self._kline_svg(f"stock:{s['code']}", trade_date)
             dctx["s"] = s
             self._render("stock.html", base / "stocks" / s["code"] / "index.html", dctx)
             n += 1

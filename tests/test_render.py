@@ -5,7 +5,10 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from tidewatch.cli import cmd_render
 from tidewatch.pipeline.sectors import run_sectors
 from tidewatch.render.builder import SiteBuilder
 from tidewatch.render.publish import count_pages, publish
@@ -44,6 +47,22 @@ class TestRender(unittest.TestCase):
                   "people/index.html", "radar/index.html", "stocks/index.html"):
             self.assertTrue((self.out / p).exists(), p)
             self.assertTrue((self.out / "en" / p).exists(), f"en/{p}")
+
+    def test_historical_charts_exclude_later_prices(self):
+        for day, price in (("2026-09-29", 10), (TARGET, 12), ("2026-10-09", 1)):
+            self.store.upsert_kline(
+                symbol="sector:881121", trade_date=day, open_=price, high=price,
+                low=price, close=price, volume=1, amount=1,
+                source_provider="fixture", input_hash=day,
+            )
+        builder = SiteBuilder(self.store, self.out)
+        builder.build(TARGET)
+        detail = (self.out / "sectors/881121/index.html").read_text(encoding="utf-8")
+        self.assertEqual(detail.count('<rect class="bd '), 2)
+        self.assertNotIn(">1.00</text>", detail)
+        self.assertIn('class="spark up"', builder._spark_svg("sector:881121", TARGET))
+        self.assertIn('class="spark down"',
+                      builder._spark_svg("sector:881121", "2026-10-09"))
 
     def test_hreflang_and_canonical(self):
         SiteBuilder(self.store, self.out, base_url="https://example.cn").build(TARGET)
@@ -124,6 +143,32 @@ class TestRender(unittest.TestCase):
 
 
 class TestPublishGuard(unittest.TestCase):
+    def test_cli_refuses_empty_snapshot_and_preserves_live_site(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            final = root / "dist"
+            final.mkdir()
+            index = final / "index.html"
+            index.write_text("live", encoding="utf-8")
+            store = Store(root / "t.db")
+            store.init_schema()
+            args = SimpleNamespace(date=TARGET, lang="all", out="dist.new", publish=True)
+            with patch("tidewatch.cli.resolve", side_effect=lambda path: root / path), \
+                    patch("tidewatch.cli._build", return_value=(store, None, {})):
+                self.assertEqual(cmd_render(args), 1)
+            self.assertEqual(index.read_text(encoding="utf-8"), "live")
+            self.assertFalse((root / "dist.new").exists())
+
+    def test_cli_refuses_render_output_overlapping_live_site(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            with patch("tidewatch.cli.resolve", side_effect=lambda path: root / path), \
+                    patch("tidewatch.cli._build") as build:
+                for out in ("dist", "dist/inner", "."):
+                    args = SimpleNamespace(date=TARGET, lang="all", out=out, publish=False)
+                    self.assertEqual(cmd_render(args), 1)
+                build.assert_not_called()
+
     def test_refuse_when_too_few_pages(self):
         with tempfile.TemporaryDirectory() as t:
             d = Path(t) / "new"

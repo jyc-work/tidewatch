@@ -146,17 +146,32 @@ def cmd_show(args) -> int:
 
 
 def cmd_render(args) -> int:
-    store, http, cfg = _build(args)
     d = resolve_target_date(args.date)
     locales = SUPPORTED if args.lang == "all" else (args.lang,)
-    out_new = resolve(args.out)
+    out_new = resolve(args.out).resolve()
+    out_final = resolve("dist").resolve()
+    if (out_new == out_final or out_final in out_new.parents
+            or out_new in out_final.parents):
+        print("REFUSED: render output must be separate from the live dist directory",
+              file=sys.stderr)
+        return 1
+
+    store, _, _ = _build(args)
+    if args.publish and not store.conn.execute(
+        "SELECT 1 FROM sector_daily WHERE trade_date=? LIMIT 1", (d,)
+    ).fetchone():
+        msg = f"no sector snapshot for {d}"
+        store.record_publish(d, 0, "", "render-v1", "rejected", msg)
+        store.close()
+        print(f"REFUSED: {msg}", file=sys.stderr)
+        return 1
     builder = SiteBuilder(store, out_new, base_url=args.base_url,
                           base_path=args.base_path, top_stocks=args.top_stocks)
     res = builder.build(d, locales)
     print(f"built {res['pages']} pages -> {res['out']} (locales={','.join(locales)})")
 
     if args.publish:
-        ok, msg = publish(out_new, resolve("dist"), min_pages=args.min_pages)
+        ok, msg = publish(out_new, out_final, min_pages=args.min_pages)
         store.record_publish(d, res["pages"], "", "render-v1",
                              "published" if ok else "rejected", msg)
         print(("published: " if ok else "REFUSED: ") + msg)
