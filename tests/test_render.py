@@ -94,6 +94,17 @@ class TestRender(unittest.TestCase):
         self.assertIn('/assets/sort.js', html)
         self.assertTrue((self.out / "assets" / "sort.js").exists())
 
+    def test_sector_table_scrolls_with_returns_first(self):
+        SiteBuilder(self.store, self.out).build(TARGET)
+        for prefix, label, columns in (
+            ("", "板块图谱", ("名称", "当日", "5 日", "20 日")),
+            ("en", "Sector Atlas", ("Sector", "1D", "5D", "20D")),
+        ):
+            html = (self.out / prefix / "sectors" / "index.html").read_text(encoding="utf-8")
+            headers = "".join(f"<th>{column}</th>" for column in columns)
+            self.assertIn(f'class="table-scroll" role="region" aria-label="{label}"', html)
+            self.assertIn(f"<thead><tr>{headers}", html)
+
     def test_sector_scope_label(self):
         """界面标注板块覆盖范围（全量 vs Top N）。"""
         SiteBuilder(self.store, self.out).build(TARGET)

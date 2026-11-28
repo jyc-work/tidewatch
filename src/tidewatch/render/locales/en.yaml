@@ -123,3 +123,6 @@ stocks:
     metrics: Quotes
     na: Loss / n/a
   note: Close snapshot, not real-time quotes; not investment advice
+
+table:
+  swipe: Swipe the table to see all columns

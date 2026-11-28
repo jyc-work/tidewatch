@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "table_scroll.html" import scroll_table %}
 {% block content %}
 <h1>{{ t["stocks.title"] }}</h1>
 <p class="subtitle">{{ t["stocks.subtitle"] }}</p>
 
 {% if stocks %}
+{% call scroll_table(t["stocks.title"], t["table.swipe"]) %}
 <table class="data">
   <thead>
     <tr>
@@ -34,6 +36,7 @@
   {% endfor %}
   </tbody>
 </table>
+{% endcall %}
 <p class="subtitle" style="margin-top:14px">{{ t["stocks.note"] }}</p>
 {% else %}
 <p class="subtitle">{{ t["empty"] }}</p>

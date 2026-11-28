@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "table_scroll.html" import scroll_table %}
 {% block content %}
 <h1>{{ t["radar.title"] }}</h1>
 <p class="subtitle">{{ t["radar.subtitle"] }}</p>
@@ -21,6 +22,7 @@
 <div class="card">
   <h2>{{ t["radar." + pool_key] }} <span class="subtitle" style="display:inline">({{ pool|length }})</span></h2>
   {% if pool %}
+  {% call scroll_table(t["radar." + pool_key], t["table.swipe"]) %}
   <table class="data">
     <thead><tr>
       <th>{{ t["radar.col.name"] }}</th>
@@ -45,6 +47,7 @@
     {% endfor %}
     </tbody>
   </table>
+  {% endcall %}
   {% else %}
   <p class="subtitle">{{ t["empty"] }}</p>
   {% endif %}

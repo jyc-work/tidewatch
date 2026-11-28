@@ -128,3 +128,6 @@ stocks:
     metrics: 行情
     na: 亏损 / 无数据
   note: 数据为收盘快照，非实时行情；不构成投资建议
+
+table:
+  swipe: 左右滑动表格，查看全部列
