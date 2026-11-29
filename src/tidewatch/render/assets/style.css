@@ -4,7 +4,7 @@
  * ⚠️ 口径：本市场为 A 股，**红涨绿跌**，不可与美股相反：
  *     --up   红  → 上涨 / 领涨
  *     --down 绿  → 下跌 / 走弱
- *   靛蓝（--accent）只用于「交互强调」（链接 hover、选中、主按钮），不表示涨跌。
+ *   交互强调色与选中态配色均独立于涨跌语义。
  */
 :root {
   color-scheme: dark;
@@ -24,12 +24,16 @@
   --muted: #8d9790;
   --muted-light: #7d8680;
 
-  /* ---- 交互强调（唯一主色；非涨跌语义）----
+  /* ---- 通用交互强调（非涨跌语义）----
      刻意不用 OpenBit 的柠檬绿；改用靖蓝，与红/绿/琉珀语义色都拉得开 */
   --accent: #4f8cff;
   --accent-dark: #2f6bd6;
   --accent-hover: #7aa8ff;
   --accent-soft: rgba(79, 140, 255, .14);
+
+  /* ---- 选中态：沿用 TGB Scraper 本地红版的暗色强调色 ---- */
+  --selected-accent: oklch(68% 0.17 20);
+  --selected-soft: oklch(35% 0.07 20);
 
   /* ---- 语义：A 股红涨绿跌 ---- */
   --up: #f6465d;                       /* 涨 = 红 */
@@ -147,7 +151,7 @@ nav.main a { transition: color 140ms ease; }
 nav.main a.active { color: var(--text); }
 nav.main a.active::after {
   content: ""; display: block; height: 2px; margin-top: -2px;
-  background: var(--accent); border-radius: 2px;
+  background: var(--selected-accent); border-radius: 2px;
 }
 header.site .spacer { flex: 1; }
 .lang-switch {
@@ -323,6 +327,7 @@ table.data th { cursor: pointer; }
 table.data th[data-nosort] { cursor: default; }
 table.data th[data-dir] { color: var(--text); }
 .sort-mark { color: var(--accent); font-size: var(--fs-2xs); margin-left: 2px; }
+table.data th[data-dir] .sort-mark { color: var(--selected-accent); }
 
 /* ---------------- 席位类型标签 ---------------- */
 .seat-tag {
@@ -380,7 +385,7 @@ table.rowlink tbody tr[data-href]:hover { background: var(--surface-raised); }
   padding: 4px 12px; cursor: pointer; transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 .trend-tab:hover { color: var(--text); border-color: var(--line-strong); }
-.trend-tab.active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.trend-tab.active { color: var(--selected-accent); border-color: var(--selected-accent); background: var(--selected-soft); }
 
 /* ---------------- 首页数据看板 ---------------- */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -475,7 +480,7 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
 }
 .tb + .tb { border-left: 1px solid var(--line); }
 .tb:hover { color: var(--text); }
-.tb.active { background: var(--accent-soft); color: var(--accent); }
+.tb.active { background: var(--selected-soft); color: var(--selected-accent); }
 .smap .plabel { fill: var(--text-2); font-size: 11px; pointer-events: none; }
 .smap .pt.heat { stroke-width: 0; }
 
@@ -505,7 +510,7 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
   padding: 5px 12px;
 }
 .sl-row:hover { background: var(--surface-raised); }
-.sl-row.sel { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--accent); }
+.sl-row.sel { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--selected-accent); }
 .sl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 .sl-r { font-family: var(--font-mono); font-size: var(--fs-sm); min-width: 52px; text-align: right; }
 .sl-head {
@@ -522,9 +527,14 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
 }
 .sl-sort[data-sort="r1"], .sl-sort[data-sort="r20"] { text-align: right; }
 .sl-sort:hover { color: var(--text); }
-.sl-sort.active { color: var(--accent); }
+.sl-sort.active { color: var(--selected-accent); }
 .sl-sort .sm { font-size: var(--fs-2xs); }
 .sl-row .badge { padding: 1px 7px; font-size: var(--fs-xs); }
+
+:is(.trend-tab.active, .tb.active, .sl-row.sel, .sl-sort.active):is(:disabled, [aria-disabled="true"]) {
+  --selected-accent: var(--accent);
+  --selected-soft: var(--accent-soft);
+}
 
 .sector-inspector {
   border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface);
