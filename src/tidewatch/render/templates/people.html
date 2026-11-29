@@ -6,8 +6,9 @@
 <p class="subtitle">{{ t["people.subtitle"] }}</p>
 <div class="list-toolbar">
   <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
-  <span class="filter-count"></span>
+  <span class="filter-count" role="status"></span>
 </div>
+<p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
 
 {% if seats %}
 {% call scroll_table(t["people.title"], t["table.swipe"]) %}

@@ -793,17 +793,6 @@ class SiteBuilder:
             })
         return out
 
-    def _sector_scope(self) -> dict:
-        """板块覆盖范围（界面需标注全量还是 Top N）。"""
-        rows = self._q("SELECT category, COUNT(*) n FROM sector GROUP BY category")
-        by_cat = {r["category"]: r["n"] for r in rows}
-        return {
-            "industry": by_cat.get("industry", 0),
-            "concept": by_cat.get("concept", 0),
-            "total": sum(by_cat.values()),
-            "concept_top_n": self.concept_top_n,
-        }
-
     def _render(self, template: str, out_path: Path, ctx: dict) -> None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         html = self.env.get_template(template).render(**ctx)
@@ -846,11 +835,15 @@ class SiteBuilder:
                         desc=i18n.t("sectors.subtitle"), path="/sectors/",
                         trade_date=trade_date, locales=locales, current="sectors")
         ctx["sectors"] = rows
-        ctx["scope"] = self._sector_scope()
         prefix = f"{self.base_path}{locale_prefix(locale)}"
         sdata = self._sector_data(trade_date, i18n, prefix)
+        ctx["scope"] = {
+            "industry": sum(s["cat"] == "industry" for s in sdata),
+            "concept": sum(s["cat"] == "concept" for s in sdata),
+            "total": len(sdata),
+        }
         ctx["wb"] = sdata
-        ctx["wb_json"] = json.dumps(sdata, ensure_ascii=False)
+        ctx["wb_json"] = json.dumps(sdata, ensure_ascii=False).replace("<", "\\u003c")
         ctx["map_svg"] = self._sector_map(sdata, i18n)
         ctx["wb_default"] = max(sdata, key=lambda x: x["_amt"]) if sdata else None
         self._render("sectors.html", base / "sectors" / "index.html", ctx)

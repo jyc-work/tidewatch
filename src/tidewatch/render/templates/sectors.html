@@ -8,7 +8,7 @@
 <p class="scope">
   {{ t["sectors.scope_label"] }}：
   {{ t["sectors.scope_industry"] }} {{ scope.industry }}
-  · {{ t["sectors.scope_concept"] }} {{ scope.concept }}{{ t["sectors.scope_concept_note"] }}
+  · {{ t["sectors.scope_concept"] }} {{ scope.concept }}
   · {{ t["sectors.scope_total"] }} {{ scope.total }}
 </p>
 {% endif %}
@@ -24,26 +24,27 @@
   </div>
   <div class="map-toolbar">
     <div class="tb-group">
-      <button type="button" class="tb active" data-cat="all">{{ t["sectors.tb_all"] }}</button>
-      <button type="button" class="tb" data-cat="industry">{{ t["sectors.tb_industry"] }}</button>
-      <button type="button" class="tb" data-cat="concept">{{ t["sectors.tb_concept"] }}</button>
+      <button type="button" class="tb active" aria-pressed="true" data-cat="all">{{ t["sectors.tb_all"] }}</button>
+      <button type="button" class="tb" aria-pressed="false" data-cat="industry">{{ t["sectors.tb_industry"] }}</button>
+      <button type="button" class="tb" aria-pressed="false" data-cat="concept">{{ t["sectors.tb_concept"] }}</button>
     </div>
     <div class="tb-group">
-      <button type="button" class="tb active" data-metric="r1">{{ t["sectors.col.ret1"] }}</button>
-      <button type="button" class="tb" data-metric="r5">{{ t["sectors.col.ret5"] }}</button>
-      <button type="button" class="tb" data-metric="r20">{{ t["sectors.col.ret20"] }}</button>
+      <button type="button" class="tb active" aria-pressed="true" data-metric="r1">{{ t["sectors.col.ret1"] }}</button>
+      <button type="button" class="tb" aria-pressed="false" data-metric="r5">{{ t["sectors.col.ret5"] }}</button>
+      <button type="button" class="tb" aria-pressed="false" data-metric="r20">{{ t["sectors.col.ret20"] }}</button>
     </div>
     <div class="tb-group">
-      <button type="button" class="tb active" data-mode="scatter">{{ t["sectors.tb_scatter"] }}</button>
-      <button type="button" class="tb" data-mode="heat">{{ t["sectors.tb_heat"] }}</button>
+      <button type="button" class="tb active" aria-pressed="true" data-mode="scatter">{{ t["sectors.tb_scatter"] }}</button>
+      <button type="button" class="tb" aria-pressed="false" data-mode="heat">{{ t["sectors.tb_heat"] }}</button>
     </div>
   </div>
   <div class="sector-workbench">
     <div class="sector-list-col">
     <div class="list-toolbar">
       <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
-      <span class="filter-count"></span>
+      <span class="filter-count" role="status"></span>
     </div>
+    <p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
     <aside class="sector-list" aria-label="{{ t['sectors.map_title'] }}">
       <div class="sl-head">
         <button type="button" class="sl-sort" data-sort="name">{{ t["sectors.col.name"] }}<span class="sm"></span></button>
@@ -52,19 +53,19 @@
         <button type="button" class="sl-sort" data-sort="stage">{{ t["sectors.col.stage"] }}<span class="sm"></span></button>
       </div>
       {% for s in wb %}
-      <a class="sl-row{% if wb_default and s.code == wb_default.code %} sel{% endif %}" href="{{ s.href }}" data-code="{{ s.code }}">
+      <button type="button" class="sl-row{% if wb_default and s.code == wb_default.code %} sel{% endif %}" aria-controls="inspector" aria-pressed="{{ 'true' if wb_default and s.code == wb_default.code else 'false' }}" data-code="{{ s.code }}">
         <span class="sl-name">{{ s.name }}</span>
         <span class="sl-r num {{ s.cls1 }}">{{ s.ret1 }}</span>
         <span class="sl-r num {{ s.cls20 }}">{{ s.ret20 }}</span>
         <span class="badge {{ s.stage_cls }}">{{ s.stage }}</span>
-      </a>
+      </button>
       {% endfor %}
     </aside>
     </div>
 
     <div class="sector-map">{{ map_svg|safe }}</div>
 
-    <aside class="sector-inspector" id="inspector">
+    <aside class="sector-inspector" id="inspector" tabindex="-1">
       {% if wb_default %}
       <div class="ins-head">
         <div class="ins-name" id="ins-name">{{ wb_default.name }}</div>

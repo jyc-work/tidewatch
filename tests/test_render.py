@@ -125,11 +125,15 @@ class TestRender(unittest.TestCase):
             self.assertIn(f"<thead><tr>{headers}", html)
 
     def test_sector_scope_label(self):
-        """界面标注板块覆盖范围（全量 vs Top N）。"""
+        """覆盖范围只计入目标日实际出数的板块。"""
+        self.store.upsert_sector("885999", "名录中的板块", "concept")
         SiteBuilder(self.store, self.out).build(TARGET)
         html = (self.out / "sectors" / "index.html").read_text(encoding="utf-8")
         self.assertIn("覆盖范围", html)
-        self.assertIn("行业板块全量", html)
+        self.assertIn("行业板块 3", html)
+        self.assertIn("概念板块 0", html)
+        self.assertIn("共 3", html)
+        self.assertNotIn("按资金净流入取前", html)
 
     def test_no_hardcoded_locale_in_template(self):
         """模板里不应出现硬编码中文（i18n 要求）。"""

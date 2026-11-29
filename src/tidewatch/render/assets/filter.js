@@ -11,24 +11,32 @@
     if (!input) return;
     var count = document.querySelector(".filter-count");
     var tables = Array.prototype.slice.call(document.querySelectorAll("table.grid-t"));
+    var empty = document.querySelector(".filter-empty");
 
     function apply() {
       var q = input.value.trim().toLowerCase();
       var shown = 0, total = 0;
+      document.querySelectorAll("[data-filter-pool]").forEach(function (pool) {
+        pool.hidden = !!q;
+      });
       tables.forEach(function (t) {
         var tb = t.tBodies[0];
         if (!tb) return;
+        var matches = 0;
         Array.prototype.forEach.call(tb.rows, function (tr) {
           total++;
           var hit = !q || tr.textContent.toLowerCase().indexOf(q) >= 0;
-          tr.style.display = hit ? "" : "none";
-          if (hit) shown++;
+          tr.hidden = !hit;
+          if (hit) { shown++; matches++; }
         });
+        var group = t.closest("[data-filter-pool]") || t.closest(".table-scroll");
+        if (group) group.hidden = !!q && matches === 0;
       });
       if (count) count.textContent = q ? shown + " / " + total : "";
+      if (empty) empty.hidden = !q || shown !== 0;
     }
 
-    input.addEventListener("input", apply);
+    if (!document.getElementById("sector-data")) input.addEventListener("input", apply);
 
     document.addEventListener("keydown", function (e) {
       if (e.key === "/" && document.activeElement !== input) {

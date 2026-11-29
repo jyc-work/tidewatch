@@ -6,8 +6,9 @@
 <p class="subtitle">{{ t["radar.subtitle"] }}</p>
 <div class="list-toolbar">
   <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
-  <span class="filter-count"></span>
+  <span class="filter-count" role="status"></span>
 </div>
+<p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
 
 {% if ladder %}
 <div class="card">
@@ -24,7 +25,7 @@
 {% endif %}
 
 {% for pool_key, pool in pools.items() %}
-<div class="card">
+<div class="card" data-filter-pool>
   <h2>{{ t["radar." + pool_key] }} <span class="subtitle" style="display:inline">({{ pool|length }})</span></h2>
   {% if pool %}
   {% call scroll_table(t["radar." + pool_key], t["table.swipe"]) %}

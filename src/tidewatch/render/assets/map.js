@@ -22,7 +22,10 @@
     var pts = Array.prototype.slice.call(map.querySelectorAll(".pt"));
     var listRows = document.querySelectorAll(".sl-row");
     var tableRows = document.querySelectorAll("table.grid-t tbody tr[data-code]");
-    var state = { cat: "all", metric: "r1", mode: "scatter", q: "" };
+    var selected = map.parentNode.querySelector(".sl-row.sel");
+    var state = { cat: "all", metric: "r1", mode: "scatter", q: "",
+                  code: selected ? selected.dataset.code : null };
+    var inspector = document.getElementById("inspector");
 
     var labels = document.createElementNS("http://www.w3.org/2000/svg", "g");
     labels.setAttribute("class", "labels");
@@ -65,7 +68,7 @@
           var code = n.getAttribute("data-code");
           var d = byCode[code];
           var show = d && (state.cat === "all" || d.cat === state.cat) && matchQ(code);
-          n.style.display = show ? "" : "none";
+          n.hidden = !show;
           total++;
           if (show) shown++;
         });
@@ -74,7 +77,14 @@
       var r = filt(listRows);
       filt(tableRows);
       var count = document.querySelector(".filter-count");
-      if (count) count.textContent = state.q ? r.shown + " / " + r.total : "";
+      var filtering = !!state.q || state.cat !== "all";
+      if (count) count.textContent = filtering ? r.shown + " / " + r.total : "";
+      var empty = document.querySelector(".filter-empty");
+      if (empty) empty.hidden = r.shown !== 0;
+      var visibleRows = Array.from(listRows).filter(function (row) { return !row.hidden; });
+      var selectedRow = visibleRows.find(function (row) { return row.dataset.code === state.code; });
+      var next = selectedRow || visibleRows[0];
+      select(next ? next.dataset.code : null);
 
       // 标签：当前可见中 |metric| 最大的 8 个
       while (labels.firstChild) labels.removeChild(labels.firstChild);
@@ -104,13 +114,17 @@
       if (e) e.textContent = v;
     }
 
-    function select(code) {
+    function select(code, reveal) {
+      state.code = code;
       [pts, listRows, tableRows].forEach(function (nodes) {
         Array.prototype.forEach.call(nodes, function (n) {
-          n.classList.toggle("sel", n.getAttribute("data-code") === code);
+          var active = n.getAttribute("data-code") === code;
+          n.classList.toggle("sel", active);
+          if (n.matches(".sl-row")) n.setAttribute("aria-pressed", String(active));
         });
       });
       var d = byCode[code];
+      if (inspector) inspector.hidden = !d;
       if (!d) return;
       setText("ins-name", d.name);
       setText("ins-code", d.code);
@@ -124,18 +138,16 @@
       if (sp) sp.innerHTML = d.spark || "";
       var lk = document.getElementById("ins-link");
       if (lk) lk.href = d.href;
-      Array.prototype.forEach.call(tableRows, function (n) {
-        if (n.getAttribute("data-code") === code && n.style.display !== "none") {
-          n.scrollIntoView({ block: "center", behavior: "smooth" });
-        }
-      });
+      if (reveal && inspector && window.matchMedia("(max-width: 760px)").matches) {
+        inspector.focus({ preventScroll: true });
+        inspector.scrollIntoView({ block: "start" });
+      }
     }
 
     function bind(nodes) {
       Array.prototype.forEach.call(nodes, function (n) {
         n.addEventListener("click", function (e) {
-          if (n.tagName === "A") e.preventDefault();   // 左栏是链接：拦截后只联动，不跳转
-          select(n.getAttribute("data-code"));
+          select(n.getAttribute("data-code"), true);
         });
       });
     }
@@ -144,7 +156,7 @@
     Array.prototype.forEach.call(tableRows, function (tr) {
       tr.addEventListener("click", function (e) {
         if (e.target.closest("a")) return;
-        select(tr.getAttribute("data-code"));
+        select(tr.getAttribute("data-code"), true);
       });
     });
 
@@ -160,7 +172,10 @@
         if (!key) return;
         state[key] = b.dataset[key];
         Array.prototype.forEach.call(tb.querySelectorAll("button.tb"), function (x) {
-          if (x.dataset[key] !== undefined) x.classList.toggle("active", x === b);
+          if (x.dataset[key] !== undefined) {
+            x.classList.toggle("active", x === b);
+            x.setAttribute("aria-pressed", String(x === b));
+          }
         });
         apply();
       });

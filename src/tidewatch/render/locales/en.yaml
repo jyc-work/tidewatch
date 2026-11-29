@@ -15,6 +15,7 @@ eyebrow:
   stocks: MARKET · STOCKS
   radar: FLOW · RADAR
 ui:
+  no_matches: No matching results
   filter: Filter by name or code…
   trend: Trend
   expand: Expand map
@@ -45,9 +46,8 @@ sectors:
   title: Sector Atlas
   subtitle: Sorted by turnover · updated after each trading day's close
   scope_label: Scope
-  scope_industry: All industry sectors
+  scope_industry: Industry sectors
   scope_concept: Concept sectors
-  scope_concept_note: (top 100 by net capital inflow)
   scope_total: Total
   map_title: Sector Quadrant Map
   map_hint: x = 20-day momentum · y = 5-day momentum · dot = turnover (click to link)
@@ -177,6 +177,8 @@ radar:
   note: This is a limit-up/down snapshot, not classic money flow; not investment advice
 
 stocks:
+  snapshot_missing: The stock turnover snapshot is unavailable for this date. Stock details linked to seat activity remain available.
+  browse_seats: Browse seat activity
   title: Stock Research
   subtitle: Sorted by turnover · close snapshot
   col:

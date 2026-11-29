@@ -4,12 +4,13 @@
 <p class="eyebrow">{{ t["eyebrow.stocks"] }}</p>
 <h1>{{ t["stocks.title"] }}</h1>
 <p class="subtitle">{{ t["stocks.subtitle"] }}</p>
+{% if stocks %}
 <div class="list-toolbar">
   <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
-  <span class="filter-count"></span>
+  <span class="filter-count" role="status"></span>
 </div>
+<p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
 
-{% if stocks %}
 {% call scroll_table(t["stocks.title"], t["table.swipe"]) %}
 <table class="data grid-t t-stocks">
   <thead>
@@ -46,6 +47,7 @@
 {% endcall %}
 <p class="subtitle" style="margin-top:14px">{{ t["stocks.note"] }}</p>
 {% else %}
-<p class="subtitle">{{ t["empty"] }}</p>
+<p class="subtitle">{{ t["stocks.snapshot_missing"] }}</p>
+<a href="{{ prefix }}/people/">{{ t["stocks.browse_seats"] }}</a>
 {% endif %}
 {% endblock %}

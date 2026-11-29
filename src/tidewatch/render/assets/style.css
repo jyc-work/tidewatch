@@ -655,3 +655,6 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
   .t-sectors td.num { font-size: 12px; letter-spacing: -.02em; }
   table.data.evidence td { white-space: normal; overflow-wrap: anywhere; }
 }
+
+[hidden] { display: none !important; }
+.sector-inspector { scroll-margin-top: 7rem; }
