@@ -13,3 +13,4 @@ venv/
 # 本地凭据
 .env
 metrics.json
+config/tgb_archive_url.local

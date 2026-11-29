@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from functools import lru_cache
@@ -197,6 +198,12 @@ class SiteBuilder:
                  base_path: str = "", top_stocks: int = 300,
                  show_lang_switch: bool = False, concept_top_n: int = 100) -> None:
         self.store = store
+        local_tgb_url = Path(__file__).resolve().parents[3] / "config/tgb_archive_url.local"
+        self.tgb_archive_url = os.environ.get("TIDEWATCH_TGB_ARCHIVE_URL", "")
+        if not self.tgb_archive_url and local_tgb_url.is_file():
+            self.tgb_archive_url = local_tgb_url.read_text(encoding="utf-8").strip()
+        if not self.tgb_archive_url.startswith("https://"):
+            self.tgb_archive_url = ""
         self.out = Path(out_dir)
         self.base_url = base_url.rstrip("/")
         # GitHub Pages 项目站点挂在 /<repo>/ 子路径下，需带上前缀
@@ -538,6 +545,7 @@ class SiteBuilder:
             "alt_url": f"{self.base_path}{locale_prefix(other)}{path}",
             "prefix": f"{self.base_path}{locale_prefix(locale)}",
             "base_path": self.base_path,
+            "tgb_archive_url": self.tgb_archive_url,
             "t": i18n.flat,
             "trade_date": trade_date,
             "current": current,

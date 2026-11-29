@@ -17,6 +17,7 @@
     <a href="{{ prefix }}/sectors/"{% if current == "sectors" %} class="active"{% endif %}>{{ t["nav.sectors"] }}</a>
     <a href="{{ prefix }}/stocks/"{% if current == "stocks" %} class="active"{% endif %}>{{ t["nav.stocks"] }}</a>
     <a href="{{ prefix }}/people/"{% if current == "people" %} class="active"{% endif %}>{{ t["nav.people"] }}</a>
+    {% if tgb_archive_url %}<a href="{{ tgb_archive_url }}">{{ t["nav.tgb_archive"] }}</a>{% endif %}
     <a href="{{ prefix }}/radar/"{% if current == "radar" %} class="active"{% endif %}>{{ t["nav.radar"] }}</a>
   </nav>
   <span class="spacer"></span>

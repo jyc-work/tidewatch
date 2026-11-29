@@ -56,6 +56,8 @@ tests/fixtures/          # 离线样本
 
 ## 关键纪律
 
+NAS 的 `config/tgb_archive_url.local` 可存放 Tailscale 上的淘股吧档案 HTTPS 地址，也可在构建时设定 `TIDEWATCH_TGB_ARCHIVE_URL`。设置后导航会显示档案入口。
+
 **限速是硬要求，不是优化**（DESIGN §4.7）：东财对高频请求会临时封 IP。
 `http.py` 已实现按域名串行限速（默认 1s + 抖动）、指数退避、多域名轮换。
 开发期请优先用 `--use-cache`，不要反复打数据源。
