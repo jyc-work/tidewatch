@@ -12,20 +12,23 @@
 
 {% if ladder %}
 <div class="card">
-  <h2>{{ t["radar.ladder"] }}</h2>
-  <div class="metrics">
+  <div class="section-heading ladder-heading">
+    <h2>{{ t["radar.ladder"] }}</h2>
+    <button type="button" class="ladder-reset" data-ladder-filter="all" aria-pressed="true" aria-controls="radar-up">{{ t["radar.ladder_all"] }}</button>
+  </div>
+  <div class="ladder-strip" role="group" aria-label="{{ t['radar.ladder'] }}">
     {% for l in ladder %}
-    <div class="metric">
-      <div class="k">{{ l.ladder }}{{ t["radar.ladder_unit"] }}</div>
-      <div class="v">{{ l.n }}</div>
-    </div>
+    <button type="button" class="ladder-item" data-ladder-filter="{{ l.ladder if l.ladder is not none else 'unknown' }}" aria-pressed="false" aria-controls="radar-up">
+      <span class="k">{% if l.ladder is not none %}{{ l.ladder }}{{ t["radar.ladder_unit"] }}{% else %}{{ t["radar.ladder_unknown"] }}{% endif %}</span>
+      <span class="v">{{ l.n }}</span>
+    </button>
     {% endfor %}
   </div>
 </div>
 {% endif %}
 
 {% for pool_key, pool in pools.items() %}
-<div class="card" data-filter-pool>
+<div class="card" id="radar-{{ pool_key }}" data-filter-pool="{{ pool_key }}">
   <h2>{{ t["radar." + pool_key] }} <span class="subtitle" style="display:inline">({{ pool|length }})</span></h2>
   {% if pool %}
   {% call scroll_table(t["radar." + pool_key], t["table.swipe"]) %}
@@ -41,7 +44,7 @@
     </tr></thead>
     <tbody>
     {% for s in pool %}
-      <tr>
+      <tr{% if pool_key == "up" %} data-ladder="{{ s.ladder if s.ladder is not none else 'unknown' }}"{% endif %}>
         <td>{{ s.name }}</td>
         <td class="code">{{ s.code }}</td>
         <td class="num {{ s.cls }}">{{ s.pct_text }}</td>

@@ -13,7 +13,7 @@
 <body>
 <header class="site">
   <a class="brand" href="{{ prefix }}/">{{ t["site.name"] }}<span>{{ t["site.tagline"] }}</span></a>
-  <nav class="main">
+  <nav class="main" aria-label="{{ t['ui.navigation'] }}">
     <a href="{{ prefix }}/sectors/"{% if current == "sectors" %} class="active"{% endif %}>{{ t["nav.sectors"] }}</a>
     <a href="{{ prefix }}/stocks/"{% if current == "stocks" %} class="active"{% endif %}>{{ t["nav.stocks"] }}</a>
     <a href="{{ prefix }}/people/"{% if current == "people" %} class="active"{% endif %}>{{ t["nav.people"] }}</a>

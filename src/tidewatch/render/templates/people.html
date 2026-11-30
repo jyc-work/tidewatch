@@ -26,8 +26,8 @@
   <tbody>
   {% for s in seats %}
     {% set href = prefix + "/people/" + s.code + "/" %}
-    <tr data-href="{{ href }}">
-      <td><a href="{{ href }}">{{ s.name }}</a></td>
+    <tr data-href="{{ href }}" data-search="{{ s.full_name }}">
+      <td><a class="seat-name" href="{{ href }}" title="{{ s.full_name }}" aria-label="{{ s.name }} · {{ s.full_name }}"><span class="seat-full">{{ s.name }}</span><span class="seat-short">{{ s.short_name }}</span></a></td>
       <td><span class="seat-tag {{ s.cls_css }}">{{ s.cls_text }}</span></td>
       <td class="num">{{ s.buy_text }}</td>
       <td class="num">{{ s.sell_text }}</td>

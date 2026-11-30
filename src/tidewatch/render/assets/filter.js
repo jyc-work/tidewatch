@@ -14,30 +14,47 @@
     var empty = document.querySelector(".filter-empty");
     var searchText = new WeakMap();
     var frame = 0;
+    var ladder = "all";
+    var ladderButtons = Array.from(document.querySelectorAll("[data-ladder-filter]"));
 
     function apply() {
       var q = input.value.trim().toLowerCase();
       var shown = 0, total = 0;
+      var ladderOn = ladder !== "all";
+      var filtering = !!q || ladderOn;
       document.querySelectorAll("[data-filter-pool]").forEach(function (pool) {
-        pool.hidden = !!q;
+        pool.hidden = filtering;
       });
       tables.forEach(function (t) {
         var tb = t.tBodies[0];
         if (!tb) return;
         var matches = 0;
+        var group = t.closest("[data-filter-pool]") || t.closest(".table-shell");
+        var eligible = !ladderOn || (group && group.dataset.filterPool === "up");
         Array.prototype.forEach.call(tb.rows, function (tr) {
-          total++;
-          if (!searchText.has(tr)) searchText.set(tr, tr.textContent.toLowerCase());
-          var hit = !q || searchText.get(tr).indexOf(q) >= 0;
+          if (eligible) total++;
+          if (!searchText.has(tr)) searchText.set(tr, (tr.textContent + " " + (tr.dataset.search || "")).toLowerCase());
+          var hit = eligible && (!q || searchText.get(tr).indexOf(q) >= 0) &&
+                    (!ladderOn || tr.dataset.ladder === ladder);
           if (tr.hidden === hit) tr.hidden = !hit;
           if (hit) { shown++; matches++; }
         });
-        var group = t.closest("[data-filter-pool]") || t.closest(".table-scroll");
-        if (group) group.hidden = !!q && matches === 0;
+        if (group) group.hidden = filtering && matches === 0;
       });
-      if (count) count.textContent = q ? shown + " / " + total : "";
-      if (empty) empty.hidden = !q || shown !== 0;
+      if (count) count.textContent = filtering ? shown + " / " + total : "";
+      if (empty) empty.hidden = !filtering || shown !== 0;
     }
+
+    ladderButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var value = btn.dataset.ladderFilter;
+        ladder = value === ladder ? "all" : value;
+        ladderButtons.forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.dataset.ladderFilter === ladder));
+        });
+        apply();
+      });
+    });
 
     if (!document.getElementById("sector-data")) input.addEventListener("input", function () {
       if (frame) cancelAnimationFrame(frame);

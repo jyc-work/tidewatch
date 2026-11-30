@@ -19,7 +19,7 @@
     <h2>{{ t["sectors.map_title"] }}</h2>
     <div class="map-tools">
       <span class="side">{{ t["sectors.map_hint"] }}</span>
-      <button type="button" class="map-expand" aria-label="{{ t['ui.expand'] }}" title="{{ t['ui.expand'] }}">⤢</button>
+      <button type="button" class="map-expand" aria-label="{{ t['ui.expand'] }}" aria-expanded="false" data-open-label="{{ t['ui.expand'] }}" data-close-label="{{ t['ui.close_map'] }}"><span class="map-expand-icon" aria-hidden="true">⤢</span><span class="map-expand-text">{{ t['ui.expand'] }}</span></button>
     </div>
   </div>
   <div class="map-toolbar">
@@ -28,12 +28,12 @@
       <button type="button" class="tb" aria-pressed="false" data-cat="industry">{{ t["sectors.tb_industry"] }}</button>
       <button type="button" class="tb" aria-pressed="false" data-cat="concept">{{ t["sectors.tb_concept"] }}</button>
     </div>
-    <div class="tb-group">
+    <div class="tb-group map-only">
       <button type="button" class="tb active" aria-pressed="true" data-metric="r1">{{ t["sectors.col.ret1"] }}</button>
       <button type="button" class="tb" aria-pressed="false" data-metric="r5">{{ t["sectors.col.ret5"] }}</button>
       <button type="button" class="tb" aria-pressed="false" data-metric="r20">{{ t["sectors.col.ret20"] }}</button>
     </div>
-    <div class="tb-group">
+    <div class="tb-group map-only">
       <button type="button" class="tb active" aria-pressed="true" data-mode="scatter">{{ t["sectors.tb_scatter"] }}</button>
       <button type="button" class="tb" aria-pressed="false" data-mode="heat">{{ t["sectors.tb_heat"] }}</button>
     </div>
@@ -63,7 +63,7 @@
     </aside>
     </div>
 
-    <div class="sector-map">{{ map_svg|safe }}</div>
+    <div class="sector-map" tabindex="0" role="region" aria-label="{{ t['sectors.map_title'] }}">{{ map_svg|safe }}</div>
 
     <aside class="sector-inspector" id="inspector" tabindex="-1">
       {% if wb_default %}

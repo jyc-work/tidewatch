@@ -16,6 +16,8 @@ eyebrow:
   stocks: 市场 · 个股
   radar: 资金 · 雷达
 ui:
+  navigation: 主导航
+  close_map: 关闭图谱
   no_matches: 没有匹配结果
   filter: 筛选名称或代码…
   trend: 走势
@@ -159,6 +161,8 @@ people:
       official: 官方
 
 radar:
+  ladder_all: 全部板数
+  ladder_unknown: 未标注
   title: 资金雷达
   subtitle: 涨停 / 炸板 / 跌停 / 强势股池 · 来自公开行情快照
   ladder: 连板梯队

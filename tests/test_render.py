@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from tidewatch.cli import cmd_render
 from tidewatch.pipeline.sectors import run_sectors
-from tidewatch.render.builder import SiteBuilder
+from tidewatch.render.builder import SiteBuilder, _short_seat_name
 from tidewatch.render.publish import count_pages, publish
 from tidewatch.store.db import Store
 from tests.helpers import kline_fake
@@ -140,6 +140,32 @@ class TestRender(unittest.TestCase):
             headers = "".join(f"<th>{column}</th>" for column in columns)
             self.assertIn(f'class="table-scroll" role="region" aria-label="{label}"', html)
             self.assertIn(f"<thead><tr>{headers}", html)
+
+    def test_mobile_review_controls(self):
+        self.store.upsert_limit_up(
+            trade_date=TARGET, stock_code="600000", pool_type="up", name="Example",
+            pct_chg=10, turnover=2, industry="Bank", ladder=3,
+            amount=100, source_provider="fixture", input_hash="ladder",
+        )
+        self.store.conn.commit()
+        SiteBuilder(self.store, self.out).build(TARGET)
+        for prefix in ("", "en"):
+            sectors = (self.out / prefix / "sectors/index.html").read_text(encoding="utf-8")
+            self.assertIn('class="map-expand"', sectors)
+            self.assertIn('aria-expanded="false"', sectors)
+            self.assertIn('class="tb-group map-only"', sectors)
+            self.assertIn('class="table-shell"', sectors)
+            radar = (self.out / prefix / "radar/index.html").read_text(encoding="utf-8")
+            self.assertIn('data-ladder-filter="3"', radar)
+            self.assertIn('data-ladder="3"', radar)
+            self.assertIn('data-filter-pool="up"', radar)
+            stocks = (self.out / prefix / "stocks/index.html").read_text(encoding="utf-8")
+            self.assertIn('class="ins-link empty-action"', stocks)
+
+    def test_seat_short_name(self):
+        self.assertEqual(_short_seat_name("华宝证券股份有限公司上海东大名路证券营业部"),
+                         "华宝 · 上海东大名路")
+        self.assertEqual(_short_seat_name("机构专用"), "机构专用")
 
     def test_sector_scope_label(self):
         """覆盖范围只计入目标日实际出数的板块。"""

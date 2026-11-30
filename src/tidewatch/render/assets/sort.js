@@ -57,8 +57,33 @@
     });
   }
 
+  function initScrollHints() {
+    document.querySelectorAll(".table-shell").forEach(function (shell) {
+      var scroller = shell.querySelector(".table-scroll");
+      if (!scroller) return;
+      function update() {
+        shell.classList.toggle("can-scroll-right",
+          scroller.clientWidth > 0 && scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 2);
+      }
+      scroller.addEventListener("scroll", update, { passive: true });
+      if (typeof ResizeObserver !== "undefined") {
+        var observer = new ResizeObserver(update);
+        observer.observe(scroller);
+        var table = scroller.querySelector("table");
+        if (table) observer.observe(table);
+      } else window.addEventListener("resize", update);
+      update();
+    });
+    var nav = document.querySelector("nav.main");
+    var active = nav && nav.querySelector("a.active");
+    if (active && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    }
+  }
+
   function init() {
     initRowLinks();
+    initScrollHints();
     var tables = document.querySelectorAll("table.data");
     tables.forEach(function (table) {
       var headRow = table.tHead && table.tHead.rows[0];

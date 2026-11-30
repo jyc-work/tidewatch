@@ -190,6 +190,15 @@ def _pct(v: float | None) -> str:
     return f"{v * 100:+.2f}%" if v is not None else "-"
 
 
+def _short_seat_name(name: str) -> str:
+    """Presentation only; preserve the full seat name and identifiers."""
+    m = re.fullmatch(r"(.+?)(?:证券)?(?:股份有限公司|有限责任公司|有限公司)(.*?)(?:证券营业部|营业部|分公司)", name)
+    if not m:
+        return name
+    broker, branch = m.groups()
+    return f"{broker} · {branch}" if branch else broker or name
+
+
 def _num(v: float | None, nd: int = 2) -> str:
     return f"{v:.{nd}f}" if v is not None else "-"
 
@@ -697,6 +706,7 @@ class SiteBuilder:
                 "code": code,
                 "name": alias or full,          # 列表页优先显示社区别名
                 "full_name": full,
+                "short_name": alias or _short_seat_name(full),
                 "alias": alias,
                 "cls": cls,
                 "cls_text": i18n.t(f"people.cls.{cls}"),

@@ -16,6 +16,8 @@ eyebrow:
   stocks: MARKET · STOCKS
   radar: FLOW · RADAR
 ui:
+  navigation: Main navigation
+  close_map: Close map
   no_matches: No matching results
   filter: Filter by name or code…
   trend: Trend
@@ -159,6 +161,8 @@ people:
       official: Official
 
 radar:
+  ladder_all: All boards
+  ladder_unknown: Unknown
   title: Flow Radar
   subtitle: Limit-up / broken / limit-down / strong pools · from public snapshots
   ladder: Limit-Up Ladder

@@ -30,6 +30,9 @@
     var labels = document.createElementNS("http://www.w3.org/2000/svg", "g");
     labels.setAttribute("class", "labels");
     if (svg) svg.appendChild(labels);
+    var card = document.querySelector(".sector-map-card");
+    var mobile = window.matchMedia("(max-width: 720px), (max-height: 500px) and (max-width: 1000px)");
+    var btn = document.querySelector(".map-expand");
 
     function metricOf(p, k) {
       var v = p.getAttribute("data-" + k);
@@ -86,20 +89,29 @@
       var next = selectedRow || visibleRows[0];
       select(next ? next.dataset.code : null);
 
-      // 标签：当前可见中 |metric| 最大的 8 个
+      drawLabels();
+    }
+
+    function drawLabels() {
       while (labels.firstChild) labels.removeChild(labels.firstChild);
+      if (mobile.matches && card && !card.classList.contains("expanded")) return;
       var visible = pts.filter(function (p) { return p.style.display !== "none"; });
       visible.sort(function (a, b) {
         return Math.abs(metricOf(b, state.metric) || 0) -
                Math.abs(metricOf(a, state.metric) || 0);
       });
-      visible.slice(0, 8).forEach(function (p) {
+      var candidates = mobile.matches
+        ? visible.filter(function (p) { return p.dataset.code === state.code; })
+        : visible.slice(0, 8);
+      candidates.forEach(function (p) {
         var d = byCode[p.getAttribute("data-code")];
         if (!d) return;
         var t = document.createElementNS("http://www.w3.org/2000/svg", "text");
         t.setAttribute("class", "plabel");
-        t.setAttribute("x", (parseFloat(p.getAttribute("cx")) + 6).toFixed(1));
-        t.setAttribute("y", (parseFloat(p.getAttribute("cy")) - 4).toFixed(1));
+        var x = parseFloat(p.getAttribute("cx"));
+        t.setAttribute("x", (x > 570 ? x - 8 : x + 8).toFixed(1));
+        t.setAttribute("text-anchor", x > 570 ? "end" : "start");
+        t.setAttribute("y", (parseFloat(p.getAttribute("cy")) + 14).toFixed(1));
         t.textContent = d.name;
         labels.appendChild(t);
       });
@@ -138,6 +150,7 @@
       if (sp) sp.innerHTML = d.spark || "";
       var lk = document.getElementById("ins-link");
       if (lk) lk.href = d.href;
+      if (mobile.matches) drawLabels();
       if (reveal && inspector && window.matchMedia("(max-width: 760px)").matches) {
         inspector.focus({ preventScroll: true });
         inspector.scrollIntoView({ block: "start" });
@@ -182,19 +195,25 @@
     }
 
     // 全屏放大
-    var card = document.querySelector(".sector-map-card");
-    var btn = document.querySelector(".map-expand");
     if (card && btn) {
+      function setExpanded(on) {
+        card.classList.toggle("expanded", on);
+        btn.setAttribute("aria-expanded", String(on));
+        var label = on ? btn.dataset.closeLabel : btn.dataset.openLabel;
+        btn.setAttribute("aria-label", label);
+        btn.querySelector(".map-expand-icon").textContent = on ? "✕" : "⤢";
+        btn.querySelector(".map-expand-text").textContent = label;
+        document.body.classList.toggle("map-open", on);
+        drawLabels();
+        if (!on) btn.focus({ preventScroll: true });
+      }
       btn.addEventListener("click", function () {
-        card.classList.toggle("expanded");
-        btn.textContent = card.classList.contains("expanded") ? "✕" : "⤢";
+        setExpanded(!card.classList.contains("expanded"));
       });
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") {
-          card.classList.remove("expanded");
-          btn.textContent = "⤢";
-        }
+        if (e.key === "Escape" && card.classList.contains("expanded")) setExpanded(false);
       });
+      if (mobile.addEventListener) mobile.addEventListener("change", drawLabels);
     }
 
     // 左栏排序（点列头）

@@ -1,6 +1,8 @@
 {% macro scroll_table(label, hint="") -%}
 {% if hint %}<p class="table-hint">{{ hint }}</p>{% endif %}
-<div class="table-scroll" role="region" aria-label="{{ label }}" tabindex="0">
-  {{ caller() }}
+<div class="table-shell">
+  <div class="table-scroll" role="region" aria-label="{{ label }}" tabindex="0">
+    {{ caller() }}
+  </div>
 </div>
 {%- endmacro %}
