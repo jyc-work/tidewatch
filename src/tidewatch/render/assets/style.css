@@ -579,6 +579,7 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
 .ladder-heading { align-items: center; margin-bottom: var(--sp-3); }
 .ladder-strip { display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none; }
 .ladder-strip::-webkit-scrollbar { display: none; }
+#radar-up { scroll-margin-top: calc(var(--header-height) + 12px); }
 .ladder-item, .ladder-reset {
   font: inherit; color: var(--text); background: var(--paper);
   border: 1px solid var(--line); border-radius: var(--r-m); cursor: pointer;

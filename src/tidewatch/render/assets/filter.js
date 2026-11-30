@@ -53,6 +53,13 @@
           b.setAttribute("aria-pressed", String(b.dataset.ladderFilter === ladder));
         });
         apply();
+        if (ladder !== "all") {
+          var result = document.getElementById("radar-up");
+          if (result && !result.hidden) {
+            var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            result.scrollIntoView({block: "start", behavior: reduceMotion ? "instant" : "smooth"});
+          }
+        }
       });
     });
 
