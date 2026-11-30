@@ -606,7 +606,9 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
   nav.main {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(max-content, 1fr);
+    overflow-x: auto;
     gap: 4px;
     font-size: var(--fs-sm);
   }
@@ -614,6 +616,7 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
     display: grid;
     place-items: center;
     min-height: 44px;
+    padding-inline: 6px;
     white-space: nowrap;
     border-radius: var(--r-m);
   }
@@ -634,6 +637,7 @@ table.grid-t tbody tr.sel { background: var(--surface-raised); }
     grid-template-columns: minmax(0, 1fr);
   }
   .sector-list-col, .sector-map, .sector-inspector { min-width: 0; }
+  .sector-map { grid-row: 1; }
   .sl-row, .sl-head {
     grid-template-columns: minmax(0, 1fr) 45px 50px 65px;
     gap: 4px;

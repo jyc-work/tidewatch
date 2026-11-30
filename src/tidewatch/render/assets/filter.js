@@ -12,6 +12,8 @@
     var count = document.querySelector(".filter-count");
     var tables = Array.prototype.slice.call(document.querySelectorAll("table.grid-t"));
     var empty = document.querySelector(".filter-empty");
+    var searchText = new WeakMap();
+    var frame = 0;
 
     function apply() {
       var q = input.value.trim().toLowerCase();
@@ -25,8 +27,9 @@
         var matches = 0;
         Array.prototype.forEach.call(tb.rows, function (tr) {
           total++;
-          var hit = !q || tr.textContent.toLowerCase().indexOf(q) >= 0;
-          tr.hidden = !hit;
+          if (!searchText.has(tr)) searchText.set(tr, tr.textContent.toLowerCase());
+          var hit = !q || searchText.get(tr).indexOf(q) >= 0;
+          if (tr.hidden === hit) tr.hidden = !hit;
           if (hit) { shown++; matches++; }
         });
         var group = t.closest("[data-filter-pool]") || t.closest(".table-scroll");
@@ -36,7 +39,10 @@
       if (empty) empty.hidden = !q || shown !== 0;
     }
 
-    if (!document.getElementById("sector-data")) input.addEventListener("input", apply);
+    if (!document.getElementById("sector-data")) input.addEventListener("input", function () {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(function () { frame = 0; apply(); });
+    });
 
     document.addEventListener("keydown", function (e) {
       if (e.key === "/" && document.activeElement !== input) {

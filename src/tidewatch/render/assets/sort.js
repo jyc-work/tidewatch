@@ -26,11 +26,12 @@
   function sortTable(table, colIndex, asc) {
     var tbody = table.tBodies[0];
     if (!tbody) return;
-    var rows = Array.prototype.slice.call(tbody.rows);
+    var rows = Array.from(tbody.rows, function (row) {
+      var cell = row.cells[colIndex];
+      return { row: row, value: parseCell(cell ? cell.textContent : "") };
+    });
     rows.sort(function (a, b) {
-      var ca = a.cells[colIndex], cb = b.cells[colIndex];
-      if (!ca || !cb) return 0;
-      var pa = parseCell(ca.textContent), pb = parseCell(cb.textContent);
+      var pa = a.value, pb = b.value;
       // 数值列：数字优先；null 一律排最后
       if (pa.num !== null || pb.num !== null) {
         if (pa.num === null) return 1;
@@ -40,7 +41,9 @@
       var r = pa.text.localeCompare(pb.text, "zh-Hans-CN");
       return asc ? r : -r;
     });
-    rows.forEach(function (r) { tbody.appendChild(r); });
+    var fragment = document.createDocumentFragment();
+    rows.forEach(function (r) { fragment.appendChild(r.row); });
+    tbody.appendChild(fragment);
   }
 
   function initRowLinks() {

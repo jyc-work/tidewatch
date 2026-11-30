@@ -1,14 +1,15 @@
-"""发布守门：页面数校验 + 原子替换（DESIGN §11.5 / 验收项 #6）。
+"""Publish a validated static build without replacing the Docker bind-mount inode.
 
-原则：宁可停更，不可发布半成品或空数据。
-
-⚠️ 部署约束：生产环境用 Docker bind mount 托管 `dist/`。
-Docker 挂载的是**目录 inode**，若用 `rename` 替换目录，容器内挂载点会失效（404）。
-因此这里采用「**同 inode 内容替换**」：清空 dist 内容 → 拷入新产物。
+Install assets first, atomically replace individual pages, then remove stale pages.
+Keep content-addressed assets so already-loaded HTML can still fetch its resources.
+This is per-file atomicity, not a transactional whole-site snapshot.
 """
 from __future__ import annotations
 
+import os
+import re
 import shutil
+import tempfile
 from pathlib import Path
 
 
@@ -16,38 +17,34 @@ def count_pages(d: Path) -> int:
     return len(list(d.rglob("*.html"))) if d.exists() else 0
 
 
-def _clear_contents(d: Path) -> None:
-    for item in d.iterdir():
-        if item.is_dir():
-            shutil.rmtree(item)
-        else:
-            item.unlink()
-
-
-def _copy_contents(src: Path, dst: Path) -> None:
-    for item in src.iterdir():
-        target = dst / item.name
-        if item.is_dir():
-            shutil.copytree(item, target)
-        else:
-            shutil.copy2(item, target)
+def _replace_file(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".publish-", dir=dst.parent)
+    os.close(fd)
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 def publish(out_new: Path, out_final: Path, *, min_pages: int = 6) -> tuple[bool, str]:
-    """把 out_new 发布为 out_final。页面数不足则拒绝。
-
-    保持 out_final 目录本身（inode 不变），只替换其内容——
-    这样 Docker bind mount 不会失效。
-    """
     out_new, out_final = Path(out_new), Path(out_final)
     if not out_new.exists():
         return False, f"build dir missing: {out_new}"
     n = count_pages(out_new)
     if n < min_pages:
         return False, f"page count {n} < {min_pages}, refused"
-
     out_final.mkdir(parents=True, exist_ok=True)
-    _clear_contents(out_final)
-    _copy_contents(out_new, out_final)
+    files = {p.relative_to(out_new) for p in out_new.rglob("*") if p.is_file()}
+    for rel in sorted(files, key=lambda p: (p.parts[0] != "assets", str(p))):
+        _replace_file(out_new / rel, out_final / rel)
+    for p in list(out_final.rglob("*")):
+        if not p.is_file() or p.relative_to(out_final) in files:
+            continue
+        rel = p.relative_to(out_final)
+        if rel.parts[0] == "assets" and re.search(r"\.[0-9a-f]{16}\.(css|js)$", p.name):
+            continue
+        p.unlink()
     shutil.rmtree(out_new)
     return True, f"published {n} pages"

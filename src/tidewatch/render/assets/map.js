@@ -169,7 +169,7 @@
         var key = b.dataset.cat !== undefined ? "cat"
                 : b.dataset.metric !== undefined ? "metric"
                 : b.dataset.mode !== undefined ? "mode" : null;
-        if (!key) return;
+        if (!key || state[key] === b.dataset[key]) return;
         state[key] = b.dataset[key];
         Array.prototype.forEach.call(tb.querySelectorAll("button.tb"), function (x) {
           if (x.dataset[key] !== undefined) {
@@ -232,16 +232,23 @@
           var nb = (db[key] === null || db[key] === undefined) ? -Infinity : db[key];
           return sortState.asc ? na - nb : nb - na;
         });
-        items.forEach(function (r) { listBox.appendChild(r); });
+        var fragment = document.createDocumentFragment();
+        items.forEach(function (r) { fragment.appendChild(r); });
+        listBox.appendChild(fragment);
       });
     }
 
     // 搜索框：同时过滤左栏与图谱圆点
     var searchInput = document.querySelector(".list-filter");
     if (searchInput) {
+      var searchFrame = 0;
       searchInput.addEventListener("input", function () {
-        state.q = searchInput.value.trim().toLowerCase();
-        apply();
+        if (searchFrame) cancelAnimationFrame(searchFrame);
+        searchFrame = requestAnimationFrame(function () {
+          searchFrame = 0;
+          state.q = searchInput.value.trim().toLowerCase();
+          apply();
+        });
       });
     }
 

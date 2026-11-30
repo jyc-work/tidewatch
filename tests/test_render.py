@@ -1,6 +1,7 @@
 """渲染测试：页面产出 / hreflang / 双语 / 发布守门（§10.1 验收项 #6 / #10）。"""
 from __future__ import annotations
 
+import hashlib
 import re
 import tempfile
 import unittest
@@ -110,8 +111,24 @@ class TestRender(unittest.TestCase):
     def test_sort_script_included(self):
         SiteBuilder(self.store, self.out).build(TARGET)
         html = (self.out / "sectors" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('/assets/sort.js', html)
+        self.assertRegex(html, r'/assets/sort\.[0-9a-f]{16}\.js')
         self.assertTrue((self.out / "assets" / "sort.js").exists())
+
+    def test_versioned_assets_and_page_specific_scripts(self):
+        SiteBuilder(self.store, self.out, base_path="/tidewatch").build(TARGET)
+        for prefix in ("", "en"):
+            html = (self.out / prefix / "sectors/index.html").read_text(encoding="utf-8")
+            for name in ("style.css", "sort.js", "filter.js", "map.js"):
+                stem, ext = name.split(".")
+                content = (self.out / "assets" / name).read_bytes()
+                digest = hashlib.sha256(content).hexdigest()[:16]
+                versioned = f"{stem}.{digest}.{ext}"
+                self.assertIn(f"/tidewatch/assets/{versioned}", html)
+                self.assertEqual((self.out / "assets" / versioned).read_bytes(), content)
+            home = (self.out / prefix / "index.html").read_text(encoding="utf-8")
+            self.assertNotRegex(home, r'/assets/(sort|filter|map)\.')
+            stocks = (self.out / prefix / "stocks/index.html").read_text(encoding="utf-8")
+            self.assertNotRegex(stocks, r'/assets/map\.')
 
     def test_sector_table_scrolls_with_returns_first(self):
         SiteBuilder(self.store, self.out).build(TARGET)
@@ -196,6 +213,22 @@ class TestPublishGuard(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual(count_pages(final), 8)
             self.assertFalse((final / "old.html").exists())
+
+    def test_publish_preserves_versioned_assets(self):
+        with tempfile.TemporaryDirectory() as t:
+            new, final = Path(t) / "new", Path(t) / "dist"
+            for d in (new, final):
+                (d / "assets").mkdir(parents=True)
+            old = final / "assets/style.0123456789abcdef.css"
+            old.write_text("old", encoding="utf-8")
+            (new / "assets/style.fedcba9876543210.css").write_text("new", encoding="utf-8")
+            (new / "index.html").write_text("new", encoding="utf-8")
+            inode = final.stat().st_ino
+            ok, _ = publish(new, final, min_pages=1)
+            self.assertTrue(ok)
+            self.assertEqual(final.stat().st_ino, inode)
+            self.assertEqual(old.read_text(encoding="utf-8"), "old")
+            self.assertTrue((final / "assets/style.fedcba9876543210.css").exists())
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -215,6 +216,7 @@ class SiteBuilder:
         self.show_lang_switch = show_lang_switch
         # 构建内查询结果缓存：避免跨语言/跨页面重复查 SQLite
         self._cache: dict = {}
+        self.asset_urls: dict[str, str] = {}
         self.env = Environment(
             loader=FileSystemLoader(str(_TEMPLATES)),
             autoescape=select_autoescape(["html"]),
@@ -545,6 +547,7 @@ class SiteBuilder:
             "alt_url": f"{self.base_path}{locale_prefix(other)}{path}",
             "prefix": f"{self.base_path}{locale_prefix(locale)}",
             "base_path": self.base_path,
+            "assets": self.asset_urls,
             "tgb_archive_url": self.tgb_archive_url,
             "t": i18n.flat,
             "trade_date": trade_date,
@@ -803,7 +806,15 @@ class SiteBuilder:
 
     def _render(self, template: str, out_path: Path, ctx: dict) -> None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        html = self.env.get_template(template).render(**ctx)
+        scripts = {
+            "sectors.html": ("sort.js", "filter.js", "map.js"),
+            "stocks.html": ("sort.js", "filter.js"),
+            "people.html": ("sort.js", "filter.js"),
+            "radar.html": ("sort.js", "filter.js"),
+            "person.html": ("sort.js",),
+        }
+        html = self.env.get_template(template).render(
+            **ctx, scripts=scripts.get(template, ()))
         out_path.write_text(_minify_html(html), encoding="utf-8")
 
     # ---------------- 构建 ----------------
@@ -812,8 +823,17 @@ class SiteBuilder:
         if self.out.exists():
             shutil.rmtree(self.out)
         (self.out / "assets").mkdir(parents=True, exist_ok=True)
-        for asset in _ASSETS.glob("*"):
-            shutil.copy2(asset, self.out / "assets" / asset.name)
+        self.asset_urls.clear()
+        for asset in sorted(_ASSETS.glob("*")):
+            if not asset.is_file():
+                continue
+            content = asset.read_bytes()
+            digest = hashlib.sha256(content).hexdigest()[:16]
+            versioned = f"{asset.stem}.{digest}{asset.suffix}"
+            (self.out / "assets" / versioned).write_bytes(content)
+            # Keep the legacy URL for pre-upgrade pages and manual diagnostics.
+            (self.out / "assets" / asset.name).write_bytes(content)
+            self.asset_urls[asset.name] = f"{self.base_path}/assets/{versioned}"
         # GitHub Pages 需要 .nojekyll，否则下划线开头的文件被忽略
         (self.out / ".nojekyll").write_text("", encoding="utf-8")
         # 根目录重定向（项目站点入口）
