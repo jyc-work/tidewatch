@@ -6,18 +6,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date
+from datetime import date, datetime, time
 
 from .. import calendar as cal
 from ..datasource.eastmoney import EastmoneySource
 from ..http import HttpClient
 from ..store.db import Store
-from ..utils import get_logger, now_beijing
+from ..utils import TZ, get_logger, now_beijing
 from .sectors import resolve_target_date
 
 log = get_logger("pipeline.stocks")
-SCHEMA_VERSION = "em-stock-v1"
-ALGORITHM_VERSION = "stocks-v1"
+SCHEMA_VERSION = "em-stock-v2"
+ALGORITHM_VERSION = "stocks-v2"
 
 
 def _hash(obj: object) -> str:
@@ -54,6 +54,12 @@ def run_stocks(
     written = 0
     try:
         quotes = src.all_stocks(max_stocks=max_stocks)
+        if len({q.stock_code for q in quotes if q.stock_code}) != max_stocks:
+            raise ValueError(f"incomplete stock snapshot for {target}: expected {max_stocks} unique codes")
+        for q in quotes:
+            updated = datetime.fromtimestamp(q.updated_at, TZ)
+            if updated.date().isoformat() != target or updated.time() < time(15):
+                raise ValueError(f"{q.stock_code}: quote updated at {updated}, expected {target} after close")
         avail = now_beijing().isoformat()
         with store.transaction():
             for q in quotes:
@@ -66,7 +72,7 @@ def run_stocks(
                     "pe_ttm": q.pe_ttm, "pb": q.pb,
                     "total_mcap": q.total_mcap, "float_mcap": q.float_mcap,
                     "source_provider": provider, "available_at": avail,
-                    "input_hash": _hash([target, q.stock_code, q.close, q.amount]),
+                    "input_hash": _hash([target, q.stock_code, q.close, q.amount, q.updated_at]),
                     "algorithm_version": ALGORITHM_VERSION,
                 })
                 written += 1

@@ -83,6 +83,7 @@ class StockQuote:
     pb: float | None
     total_mcap: float
     float_mcap: float
+    updated_at: int = 0
 
 
 # 涨跌停池接口（push2ex，2026-10-05 实测）
@@ -106,7 +107,7 @@ def _i(v, default: int = 0) -> int:
 
 # 全市场股票（沪深主板 + 创业板 + 科创板 + 北交所）
 _STOCK_FS = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048"
-_STOCK_FIELDS = "f12,f14,f2,f3,f5,f6,f8,f9,f23,f20,f21,f115"
+_STOCK_FIELDS = "f12,f14,f2,f3,f5,f6,f8,f9,f23,f20,f21,f115,f124"
 
 
 def _num_or_none(v) -> float | None:
@@ -161,6 +162,7 @@ class EastmoneySource:
                     pb=_num_or_none(r.get("f23")),
                     total_mcap=_f(r.get("f20")),
                     float_mcap=_f(r.get("f21")),
+                    updated_at=_i(r.get("f124")),
                 ))
             total = int(data.get("total") or 0)
             if not diff or page * page_size >= total:
@@ -168,7 +170,7 @@ class EastmoneySource:
             if max_stocks is not None and len(out) >= max_stocks:
                 break
             page += 1
-        return out
+        return out[:max_stocks]
 
     # ---------------- 个股日 K（历史）----------------
     def stock_kline(self, code: str, days: int = 60) -> list[Kline]:
