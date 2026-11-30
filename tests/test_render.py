@@ -50,6 +50,7 @@ class TestRender(unittest.TestCase):
             self.assertTrue((self.out / "en" / p).exists(), f"en/{p}")
 
     def test_historical_charts_exclude_later_prices(self):
+        self.store.conn.execute("DELETE FROM kline WHERE symbol=?", ("sector:881121",))
         for day, price in (("2026-09-29", 10), (TARGET, 12), ("2026-10-09", 1)):
             self.store.upsert_kline(
                 symbol="sector:881121", trade_date=day, open_=price, high=price,

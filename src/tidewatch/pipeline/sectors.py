@@ -109,6 +109,15 @@ def run_sectors(
                 }
                 store.upsert_sector(code, name, category)
                 store.upsert_sector_daily(rec)
+                symbol = f"sector:{code}"
+                for kline in klines[-60:]:
+                    store.upsert_kline(
+                        symbol=symbol, trade_date=norm_date(kline.date),
+                        open_=kline.open, high=kline.high, low=kline.low,
+                        close=kline.close, volume=kline.volume, amount=kline.amount,
+                        source_provider=provider,
+                        input_hash=_hash([symbol, kline.date, kline.close]),
+                    )
                 written += 1
 
         status = "success" if written else "failed"

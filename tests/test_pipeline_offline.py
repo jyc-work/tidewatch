@@ -45,6 +45,8 @@ class TestSectorsOffline(unittest.TestCase):
         self.assertEqual(row["algorithm_version"], ALGORITHM_VERSION)
         self.assertIn(row["stage"], ("持续领涨", "高位回落", "超跌反弹", "持续走弱"))
         self.assertGreater(row["amount"], 0)
+        self.assertEqual(self.store.count_kline("sector:881121"), 60)
+        self.assertAlmostEqual(self.store.recent_closes("sector:881121", 1)[0], row["close"])
 
     def test_idempotent(self):
         r1 = run_sectors(self.store, kline_fake(), sector_codes=CODES,
@@ -75,6 +77,7 @@ class TestSectorsOffline(unittest.TestCase):
                           category="industry", target_date="2026-09-29")
         self.assertEqual(res["status"], "failed")
         self.assertEqual(res["written"], 0)
+        self.assertEqual(self.store.count_kline("sector:881121"), 0)
         self.assertTrue(all("date" in why for _, why in res["skipped"]))
 
     def test_non_trading_day_raises(self):
