@@ -76,7 +76,7 @@ def cmd_run(args) -> int:
                 syms.append(f"stock:{sc}")
         print(f"stage=kline symbols={len(syms)} days={args.kline_days}")
         result = run_kline(store, http, symbols=syms, days=args.kline_days,
-                           force=args.force)
+                           force=args.force, trade_date=target)
         store.close()
         print(f"status={result['status']} rows={result['written']} "
               f"skipped={len(result['skipped'])}")

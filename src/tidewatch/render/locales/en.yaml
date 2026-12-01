@@ -189,6 +189,7 @@ radar:
   note: This is a limit-up/down snapshot, not classic money flow; not investment advice
 
 stocks:
+  trend_note: Trends use the last 20 daily closes. A dash indicates unavailable history.
   snapshot_missing: The stock turnover snapshot is unavailable for this date. Stock details linked to seat activity remain available.
   browse_seats: Browse seat activity
   title: Stock Research

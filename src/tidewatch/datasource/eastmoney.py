@@ -173,12 +173,13 @@ class EastmoneySource:
         return out[:max_stocks]
 
     # ---------------- 个股日 K（历史）----------------
-    def stock_kline(self, code: str, days: int = 60) -> list[Kline]:
-        """日 K（前复权），按时间升序。数据源 push2his。"""
+    def stock_kline(self, code: str, days: int = 60, *,
+                    end: str = "20500101", adjusted: bool = True) -> list[Kline]:
+        """日 K，默认前复权，按时间升序。数据源 push2his。"""
         mkt = "1" if code.startswith(("6", "9", "5")) else "0"
         qs = (f"secid={mkt}.{code}&fields1=f1,f2,f3,f4,f5,f6"
               f"&fields2=f51,f52,f53,f54,f55,f56,f57,f58"
-              f"&klt=101&fqt=1&end=20500101&lmt={days}")
+              f"&klt=101&fqt={int(adjusted)}&end={end}&lmt={days}")
         path = f"/api/qt/stock/kline/get?{qs}"
         f = self.http.get_with_fallback(_KL_HOSTS, path)
         self.last_host = f.host

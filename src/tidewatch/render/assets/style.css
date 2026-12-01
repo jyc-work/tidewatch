@@ -727,3 +727,17 @@ body.map-open { overflow: hidden; }
 .table-pager button:not(:disabled), .table-pager select:not(:disabled) { cursor: pointer; }
 .table-pager :disabled { opacity: .55; }
 .sector-inspector { scroll-margin-top: calc(var(--header-height) + 12px); }
+
+@media (max-width: 720px) {
+  .table-scroll table.grid-t { min-width: var(--table-width); padding-right: 0; }
+  .table-scroll table.grid-t :is(th, td) { padding: 6px 7px; line-height: 1.35; }
+  .table-scroll table.grid-t th { min-height: 34px; }
+  .table-scroll table.grid-t tbody tr { contain-intrinsic-size: auto 32px; }
+  .table-scroll .spark { height: 18px; }
+  .table-scroll .seat-tag { padding: 2px 5px; }
+  .t-stocks { --cols: 94px 57px 60px 66px 70px 64px 66px 60px 73px 88px; --table-width: 698px; }
+  .t-sectors { --cols: 106px 59px 59px 61px 64px 64px 76px 68px 88px; --table-width: 645px; }
+  .t-people { --cols: 128px 54px 69px 69px 69px 65px; --table-width: 454px; }
+  .t-radar { --cols: 90px 57px 63px 67px 62px 82px; --table-width: 421px; }
+  .t-radar-up { --cols: 90px 57px 63px 67px 62px 50px 82px; --table-width: 471px; }
+}

@@ -193,6 +193,7 @@ radar:
   note: 口径为涨停/炸板/跌停快照，非传统资金流；不构成投资建议
 
 stocks:
+  trend_note: 走势取最近 20 个交易日的收盘价。— 表示日线尚未入库。
   snapshot_missing: 本交易日未提供个股成交额快照。已有的相关个股详情可从席位动向页进入。
   browse_seats: 查看席位动向
   title: 个股研究

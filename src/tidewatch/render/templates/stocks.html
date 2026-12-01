@@ -24,7 +24,7 @@
       <th>{{ t["stocks.col.pe"] }}</th>
       <th>{{ t["stocks.col.pb"] }}</th>
       <th>{{ t["stocks.col.mcap"] }}</th>
-      <th data-nosort>{{ t["ui.trend"] }}</th>
+      <th data-nosort title="{{ t['stocks.trend_note'] }}">{{ t["ui.trend"] }}</th>
     </tr>
   </thead>
   <tbody>
@@ -39,7 +39,7 @@
       <td class="num">{{ s.pe_text }}</td>
       <td class="num">{{ s.pb_text }}</td>
       <td class="num">{{ s.mcap_text }}</td>
-      <td class="spark-cell">{{ s.spark|safe }}</td>
+      <td class="spark-cell">{% if s.spark %}{{ s.spark|safe }}{% else %}—{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
@@ -47,6 +47,7 @@
 {% endcall %}
 {{ pagination(t, t["stocks.title"]) }}
 <p class="subtitle" style="margin-top:14px">{{ t["stocks.note"] }}</p>
+<p class="subtitle">{{ t["stocks.trend_note"] }}</p>
 {% else %}
 <p class="subtitle">{{ t["stocks.snapshot_missing"] }}</p>
 <a class="ins-link empty-action" href="{{ prefix }}/people/">{{ t["stocks.browse_seats"] }} →</a>
