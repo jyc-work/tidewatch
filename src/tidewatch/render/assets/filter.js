@@ -40,6 +40,7 @@
           if (hit) { shown++; matches++; }
         });
         if (group) group.hidden = filtering && matches === 0;
+        t.dispatchEvent(new Event("rows-filtered"));
       });
       if (count) count.textContent = filtering ? shown + " / " + total : "";
       if (empty) empty.hidden = !filtering || shown !== 0;

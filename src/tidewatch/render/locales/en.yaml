@@ -19,6 +19,10 @@ ui:
   navigation: Main navigation
   close_map: Close map
   no_matches: No matching results
+  previous_page: Previous
+  next_page: Next
+  select_page: Go to page
+  page_range: "{first}–{last} of {total} rows"
   filter: Filter by name or code…
   trend: Trend
   expand: Expand map

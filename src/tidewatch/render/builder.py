@@ -205,7 +205,7 @@ def _num(v: float | None, nd: int = 2) -> str:
 
 class SiteBuilder:
     def __init__(self, store: Store, out_dir, *, base_url: str = "https://localhost",
-                 base_path: str = "", top_stocks: int = 300,
+                 base_path: str = "", top_stocks: int = 800,
                  show_lang_switch: bool = False, concept_top_n: int = 100) -> None:
         self.store = store
         local_tgb_url = Path(__file__).resolve().parents[3] / "config/tgb_archive_url.local"

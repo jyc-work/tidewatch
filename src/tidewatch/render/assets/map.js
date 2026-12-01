@@ -22,6 +22,8 @@
     var pts = Array.prototype.slice.call(map.querySelectorAll(".pt"));
     var listRows = document.querySelectorAll(".sl-row");
     var tableRows = document.querySelectorAll("table.grid-t tbody tr[data-code]");
+    var fullTable = document.querySelector(".t-sectors");
+    var lastTableFilter;
     var selected = map.parentNode.querySelector(".sl-row.sel");
     var state = { cat: "all", metric: "r1", mode: "scatter", q: "",
                   code: selected ? selected.dataset.code : null };
@@ -78,7 +80,12 @@
         return { shown: shown, total: total };
       }
       var r = filt(listRows);
-      filt(tableRows);
+      var tableFilter = state.cat + "|" + state.q;
+      if (fullTable && lastTableFilter !== tableFilter) {
+        lastTableFilter = tableFilter;
+        filt(tableRows);
+        fullTable.dispatchEvent(new Event("rows-filtered"));
+      }
       var count = document.querySelector(".filter-count");
       var filtering = !!state.q || state.cat !== "all";
       if (count) count.textContent = filtering ? r.shown + " / " + r.total : "";

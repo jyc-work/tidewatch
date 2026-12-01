@@ -6,3 +6,15 @@
   </div>
 </div>
 {%- endmacro %}
+
+{% macro pagination(t, label) -%}
+<nav class="table-pager" data-pagination hidden aria-label="{{ label }}"
+     data-range-text="{{ t['ui.page_range'] }}" data-empty-text="{{ t['ui.no_matches'] }}">
+  <span data-page-range role="status" aria-atomic="true"></span>
+  <div>
+    <button type="button" data-page-step="-1">{{ t["ui.previous_page"] }}</button>
+    <select aria-label="{{ t['ui.select_page'] }}" data-page-select></select>
+    <button type="button" data-page-step="1">{{ t["ui.next_page"] }}</button>
+  </div>
+</nav>
+{%- endmacro %}

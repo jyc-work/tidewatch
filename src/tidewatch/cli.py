@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--base-path", default="", help="子路径前缀（GitHub Pages 项目站点用 /<repo>）")
     b.add_argument("--publish", action="store_true", help="构建后原子发布到 dist/")
     b.add_argument("--min-pages", type=int, default=6, help="发布守门的页面数下限")
-    b.add_argument("--top-stocks", type=int, default=300,
+    b.add_argument("--top-stocks", type=int, default=800,
                    help="生成个股详情页的数量（按成交额 Top N）")
     b.set_defaults(func=cmd_render)
 

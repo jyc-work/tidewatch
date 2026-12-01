@@ -2,7 +2,7 @@
  *
  * 给所有 table.data 的表头加点击排序。
  * 解析规则：
- *   "-" / ""        -> 视为 -Infinity（始终排最后）
+ *   "-" / ""        -> 缺失值（始终排最后）
  *   "+1.23%" "1.2%" -> 数值
  *   "1,234.5"       -> 去掉千分位
  *   其他            -> 按文本比较（中文用 localeCompare）
@@ -32,18 +32,65 @@
     });
     rows.sort(function (a, b) {
       var pa = a.value, pb = b.value;
+      if (!pa.text || !pb.text) return Number(!pa.text) - Number(!pb.text);
       // 数值列：数字优先；null 一律排最后
       if (pa.num !== null || pb.num !== null) {
         if (pa.num === null) return 1;
         if (pb.num === null) return -1;
         return asc ? pa.num - pb.num : pb.num - pa.num;
       }
-      var r = pa.text.localeCompare(pb.text, "zh-Hans-CN");
+      var r = pa.text.localeCompare(pb.text, document.documentElement.lang || "zh-CN");
       return asc ? r : -r;
     });
     var fragment = document.createDocumentFragment();
     rows.forEach(function (r) { fragment.appendChild(r.row); });
     tbody.appendChild(fragment);
+  }
+
+  function initPagination(table) {
+    var size = Number(table.dataset.pageSize);
+    var shell = table.closest(".table-shell");
+    var pager = shell && shell.nextElementSibling;
+    if (!size || !pager || !pager.hasAttribute("data-pagination") || !table.tBodies[0]) return;
+    var select = pager.querySelector("[data-page-select]");
+    var previous = pager.querySelector('[data-page-step="-1"]');
+    var next = pager.querySelector('[data-page-step="1"]');
+    var range = pager.querySelector("[data-page-range]");
+    var page = 1;
+
+    function render() {
+      var rows = Array.from(table.tBodies[0].rows);
+      var total = rows.filter(function (row) { return !row.hidden; }).length;
+      var pages = Math.max(1, Math.ceil(total / size));
+      page = Math.min(pages, Math.max(1, page));
+      var start = (page - 1) * size;
+      var end = Math.min(start + size, total);
+      var index = 0;
+      rows.forEach(function (row) {
+        if (row.hidden) return;
+        row.toggleAttribute("data-off-page", index < start || index >= end);
+        index++;
+      });
+      if (select.options.length !== pages) {
+        select.replaceChildren();
+        for (var n = 1; n <= pages; n++) {
+          select.add(new Option(n + " / " + pages, n));
+        }
+      }
+      select.value = page;
+      select.disabled = pages === 1;
+      previous.disabled = page === 1;
+      next.disabled = page === pages;
+      range.textContent = total ? pager.dataset.rangeText.replace("{first}", start + 1)
+        .replace("{last}", end).replace("{total}", total) : pager.dataset.emptyText;
+    }
+
+    previous.addEventListener("click", function () { page--; render(); });
+    next.addEventListener("click", function () { page++; render(); });
+    select.addEventListener("change", function () { page = Number(select.value); render(); });
+    table.addEventListener("rows-filtered", function () { page = 1; render(); });
+    pager.hidden = false;
+    render();
   }
 
   function initRowLinks() {
@@ -88,28 +135,35 @@
     tables.forEach(function (table) {
       var headRow = table.tHead && table.tHead.rows[0];
       if (!headRow) return;
+      initPagination(table);
+      var currentHeader = headRow.querySelector("[aria-sort]");
       Array.prototype.forEach.call(headRow.cells, function (th, i) {
         if (th.hasAttribute("data-nosort")) return;
-        th.style.cursor = "pointer";
-        th.title = "点击排序";
-        var state = 0; // 0=未排, 1=升序, 2=降序
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "sort-button";
+        button.append(...th.childNodes);
+        th.appendChild(button);
         var mark = document.createElement("span");
         mark.className = "sort-mark";
-        mark.textContent = "";
-        th.appendChild(mark);
+        mark.setAttribute("aria-hidden", "true");
+        if (th === currentHeader) mark.textContent = " ▼";
+        button.appendChild(mark);
         th.addEventListener("click", function () {
           // 同一表内其它列清除标记
           Array.prototype.forEach.call(headRow.cells, function (o) {
             if (o !== th) {
               var m = o.querySelector(".sort-mark");
               if (m) m.textContent = "";
-              o.removeAttribute("data-dir");
+              o.removeAttribute("aria-sort");
             }
           });
-          state = state === 1 ? 2 : 1;
-          th.setAttribute("data-dir", state === 1 ? "asc" : "desc");
-          mark.textContent = state === 1 ? " ▲" : " ▼";
-          sortTable(table, i, state === 1);
+          var asc = currentHeader !== th || th.getAttribute("aria-sort") !== "ascending";
+          currentHeader = th;
+          th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+          mark.textContent = asc ? " ▲" : " ▼";
+          sortTable(table, i, asc);
+          table.dispatchEvent(new Event("rows-filtered"));
         });
       });
     });

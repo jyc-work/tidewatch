@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "table_scroll.html" import scroll_table %}
+{% from "table_scroll.html" import scroll_table, pagination %}
 {% block content %}
 <p class="eyebrow">{{ t["eyebrow.sectors"] }}</p>
 <h1>{{ t["sectors.title"] }}</h1>
@@ -91,7 +91,7 @@
 <details class="full-table">
   <summary>{{ t["sectors.full_table"] }}</summary>
   {% call scroll_table(t["sectors.title"], t["table.swipe"]) %}
-  <table class="data grid-t t-sectors">
+  <table class="data grid-t t-sectors" data-page-size="30">
     <thead>
       <tr>
         <th>{{ t["sectors.col.name"] }}</th>
@@ -101,7 +101,7 @@
         <th>{{ t["sectors.col.code"] }}</th>
         <th>{{ t["sectors.col.close"] }}</th>
         <th>{{ t["sectors.col.stage"] }}</th>
-        <th>{{ t["sectors.col.amount"] }}</th>
+        <th aria-sort="descending">{{ t["sectors.col.amount"] }}</th>
         <th data-nosort>{{ t["ui.trend"] }}</th>
       </tr>
     </thead>
@@ -122,6 +122,7 @@
     </tbody>
   </table>
   {% endcall %}
+  {{ pagination(t, t["sectors.title"]) }}
 </details>
 {% endif %}
 {% endblock %}
