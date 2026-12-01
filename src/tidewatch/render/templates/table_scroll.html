@@ -14,7 +14,7 @@
   <div>
     <select aria-label="{{ t['ui.page_size'] }}" data-page-size>
       {% for size in (10, 20, 50, 100) %}
-      <option value="{{ size }}"{% if size == 20 %} selected{% endif %}>{{ t["ui.page_size_option"].replace("{size}", size|string) }}</option>
+      <option value="{{ size }}"{% if size == 10 %} selected{% endif %}>{{ t["ui.page_size_option"].replace("{size}", size|string) }}</option>
       {% endfor %}
     </select>
     <button type="button" data-page-step="-1">{{ t["ui.previous_page"] }}</button>
