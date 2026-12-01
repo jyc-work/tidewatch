@@ -706,7 +706,7 @@ body.map-open { overflow: hidden; }
   table.data.evidence td { white-space: normal; overflow-wrap: anywhere; }
 }
 
-[hidden], tr[data-off-page] { display: none !important; }
+[hidden], [data-off-page] { display: none !important; }
 .sort-button {
   display: inline-flex; align-items: center; gap: 3px;
   border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
@@ -718,6 +718,7 @@ body.map-open { overflow: hidden; }
   gap: 8px 16px; margin: var(--sp-3) 0; color: var(--text-2); font-size: var(--fs-sm);
 }
 .full-table .table-pager { margin-inline: var(--card-pad); }
+.sector-list-col .table-pager { margin: 0 0 var(--sp-2); }
 .table-pager > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .table-pager button, .table-pager select {
   min-height: 40px; padding: 5px 9px; border: 1px solid var(--line);

@@ -47,10 +47,8 @@
     tbody.appendChild(fragment);
   }
 
-  function initPagination(table) {
-    var shell = table.closest(".table-shell");
-    var pager = shell && shell.nextElementSibling;
-    if (!pager || !pager.hasAttribute("data-pagination") || !table.tBodies[0]) return;
+  function initPagination(root, pager, rowSelector) {
+    if (!pager || !pager.hasAttribute("data-pagination")) return;
     var select = pager.querySelector("[data-page-select]");
     var sizeSelect = pager.querySelector("[data-page-size]");
     var previous = pager.querySelector('[data-page-step="-1"]');
@@ -58,19 +56,20 @@
     var range = pager.querySelector("[data-page-range]");
     var page = 1;
 
+    function matchingRows() {
+      return Array.from(root.querySelectorAll(rowSelector)).filter(function (row) { return !row.hidden; });
+    }
+
     function render() {
       var size = Number(sizeSelect.value);
-      var rows = Array.from(table.tBodies[0].rows);
-      var total = rows.filter(function (row) { return !row.hidden; }).length;
+      var rows = matchingRows();
+      var total = rows.length;
       var pages = Math.max(1, Math.ceil(total / size));
       page = Math.min(pages, Math.max(1, page));
       var start = (page - 1) * size;
       var end = Math.min(start + size, total);
-      var index = 0;
-      rows.forEach(function (row) {
-        if (row.hidden) return;
+      rows.forEach(function (row, index) {
         row.toggleAttribute("data-off-page", index < start || index >= end);
-        index++;
       });
       if (select.options.length !== pages) {
         select.replaceChildren();
@@ -86,11 +85,22 @@
         .replace("{last}", end).replace("{total}", total) : pager.dataset.emptyText;
     }
 
-    previous.addEventListener("click", function () { page--; render(); });
-    next.addEventListener("click", function () { page++; render(); });
-    select.addEventListener("change", function () { page = Number(select.value); render(); });
-    sizeSelect.addEventListener("change", function () { page = 1; render(); });
-    table.addEventListener("rows-filtered", function () { page = 1; render(); });
+    function showPage(number) {
+      page = number;
+      render();
+      root.scrollTop = 0;
+    }
+
+    previous.addEventListener("click", function () { showPage(page - 1); });
+    next.addEventListener("click", function () { showPage(page + 1); });
+    select.addEventListener("change", function () { showPage(Number(select.value)); });
+    sizeSelect.addEventListener("change", function () { showPage(1); });
+    root.addEventListener("rows-filtered", function () { showPage(1); });
+    root.addEventListener("reveal-row", function (event) {
+      var index = matchingRows().findIndex(function (row) { return row.dataset.code === event.detail; });
+      var target = Math.floor(index / Number(sizeSelect.value)) + 1;
+      if (target > 0 && target !== page) showPage(target);
+    });
     pager.hidden = false;
     render();
   }
@@ -133,11 +143,15 @@
   function init() {
     initRowLinks();
     initScrollHints();
+    document.querySelectorAll("[data-page-list]").forEach(function (list) {
+      initPagination(list, list.previousElementSibling, ".sl-row");
+    });
     var tables = document.querySelectorAll("table.data");
     tables.forEach(function (table) {
       var headRow = table.tHead && table.tHead.rows[0];
       if (!headRow) return;
-      initPagination(table);
+      var shell = table.closest(".table-shell");
+      initPagination(table, shell && shell.nextElementSibling, ":scope > tbody > tr");
       var currentHeader = headRow.querySelector("[aria-sort]");
       Array.prototype.forEach.call(headRow.cells, function (th, i) {
         if (th.hasAttribute("data-nosort")) return;

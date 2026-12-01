@@ -66,6 +66,7 @@ sectors:
   tb_scatter: 散点
   tb_heat: 热力
   full_table: 完整表格（可点表头排序）
+  list_pagination: 板块列表分页
   col:
     code: 代码
     name: 名称

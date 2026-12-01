@@ -66,6 +66,7 @@ sectors:
   tb_scatter: Scatter
   tb_heat: Heat
   full_table: Full table (click headers to sort)
+  list_pagination: Sector list pagination
   col:
     code: Code
     name: Sector

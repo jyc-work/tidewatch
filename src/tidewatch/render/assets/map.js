@@ -21,6 +21,7 @@
     var svg = map.querySelector("svg.smap");
     var pts = Array.prototype.slice.call(map.querySelectorAll(".pt"));
     var listRows = document.querySelectorAll(".sl-row");
+    var listBox = document.querySelector(".sector-list");
     var tableRows = document.querySelectorAll("table.grid-t tbody tr[data-code]");
     var fullTable = document.querySelector(".t-sectors");
     var lastTableFilter;
@@ -81,10 +82,13 @@
       }
       var r = filt(listRows);
       var tableFilter = state.cat + "|" + state.q;
-      if (fullTable && lastTableFilter !== tableFilter) {
+      if (lastTableFilter !== tableFilter) {
         lastTableFilter = tableFilter;
-        filt(tableRows);
-        fullTable.dispatchEvent(new Event("rows-filtered"));
+        listBox.dispatchEvent(new Event("rows-filtered"));
+        if (fullTable) {
+          filt(tableRows);
+          fullTable.dispatchEvent(new Event("rows-filtered"));
+        }
       }
       var count = document.querySelector(".filter-count");
       var filtering = !!state.q || state.cat !== "all";
@@ -135,6 +139,7 @@
 
     function select(code, reveal) {
       state.code = code;
+      if (reveal) listBox.dispatchEvent(new CustomEvent("reveal-row", { detail: code }));
       [pts, listRows, tableRows].forEach(function (nodes) {
         Array.prototype.forEach.call(nodes, function (n) {
           var active = n.getAttribute("data-code") === code;
@@ -225,7 +230,6 @@
 
     // 左栏排序（点列头）
     var head = document.querySelector(".sl-head");
-    var listBox = document.querySelector(".sector-list");
     if (head && listBox) {
       var sortState = { key: null, asc: true };
       head.addEventListener("click", function (e) {
@@ -261,6 +265,7 @@
         var fragment = document.createDocumentFragment();
         items.forEach(function (r) { fragment.appendChild(r); });
         listBox.appendChild(fragment);
+        listBox.dispatchEvent(new Event("rows-filtered"));
       });
     }
 

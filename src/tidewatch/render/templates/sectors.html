@@ -45,7 +45,8 @@
       <span class="filter-count" role="status"></span>
     </div>
     <p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
-    <aside class="sector-list" aria-label="{{ t['sectors.map_title'] }}">
+    {{ pagination(t, t["sectors.list_pagination"]) }}
+    <aside class="sector-list" data-page-list aria-label="{{ t['sectors.map_title'] }}">
       <div class="sl-head">
         <button type="button" class="sl-sort" data-sort="name">{{ t["sectors.col.name"] }}<span class="sm"></span></button>
         <button type="button" class="sl-sort" data-sort="r1">{{ t["sectors.col.ret1"] }}<span class="sm"></span></button>
