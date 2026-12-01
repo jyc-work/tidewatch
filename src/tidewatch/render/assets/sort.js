@@ -48,17 +48,18 @@
   }
 
   function initPagination(table) {
-    var size = Number(table.dataset.pageSize);
     var shell = table.closest(".table-shell");
     var pager = shell && shell.nextElementSibling;
-    if (!size || !pager || !pager.hasAttribute("data-pagination") || !table.tBodies[0]) return;
+    if (!pager || !pager.hasAttribute("data-pagination") || !table.tBodies[0]) return;
     var select = pager.querySelector("[data-page-select]");
+    var sizeSelect = pager.querySelector("[data-page-size]");
     var previous = pager.querySelector('[data-page-step="-1"]');
     var next = pager.querySelector('[data-page-step="1"]');
     var range = pager.querySelector("[data-page-range]");
     var page = 1;
 
     function render() {
+      var size = Number(sizeSelect.value);
       var rows = Array.from(table.tBodies[0].rows);
       var total = rows.filter(function (row) { return !row.hidden; }).length;
       var pages = Math.max(1, Math.ceil(total / size));
@@ -88,6 +89,7 @@
     previous.addEventListener("click", function () { page--; render(); });
     next.addEventListener("click", function () { page++; render(); });
     select.addEventListener("change", function () { page = Number(select.value); render(); });
+    sizeSelect.addEventListener("change", function () { page = 1; render(); });
     table.addEventListener("rows-filtered", function () { page = 1; render(); });
     pager.hidden = false;
     render();

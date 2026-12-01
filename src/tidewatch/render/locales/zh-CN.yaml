@@ -22,6 +22,8 @@ ui:
   previous_page: 上一页
   next_page: 下一页
   select_page: 跳转页码
+  page_size: 每页条数
+  page_size_option: "每页 {size} 条"
   page_range: "第 {first}–{last} 条，共 {total} 条"
   filter: 筛选名称或代码…
   trend: 走势

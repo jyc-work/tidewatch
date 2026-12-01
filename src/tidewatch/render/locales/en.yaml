@@ -22,6 +22,8 @@ ui:
   previous_page: Previous
   next_page: Next
   select_page: Go to page
+  page_size: Rows per page
+  page_size_option: "{size} per page"
   page_range: "{first}–{last} of {total} rows"
   filter: Filter by name or code…
   trend: Trend
