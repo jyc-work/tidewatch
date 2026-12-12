@@ -117,6 +117,9 @@ class TestRender(unittest.TestCase):
         home = (self.out / "index.html").read_text(encoding="utf-8")
         self.assertIn('data-tw-snapshot="/regulatory/summary.json"', home)
         self.assertIn('<details class="tw-market-more">', home)
+        self.assertIn("历史归档快照", home)
+        self.assertIn('class="tw-radar-link"', home)
+        self.assertIn("查看雷达 →", home)
 
     def test_sort_script_included(self):
         SiteBuilder(self.store, self.out).build(TARGET)
@@ -207,7 +210,30 @@ class TestRender(unittest.TestCase):
     def test_seat_short_name(self):
         self.assertEqual(_short_seat_name("华宝证券股份有限公司上海东大名路证券营业部"),
                          "华宝 · 上海东大名路")
+        self.assertEqual(_short_seat_name("国信证券股份有限公司深圳红岭中路证券营业部"),
+                         "国信 · 深圳红岭中路")
+        self.assertEqual(_short_seat_name("国泰海通证券股份有限公司武汉紫阳东路证券营业部"),
+                         "国泰海通 · 武汉紫阳东路")
+        self.assertEqual(_short_seat_name("国信证券股份有限公司"), "国信")
         self.assertEqual(_short_seat_name("机构专用"), "机构专用")
+
+    def test_dashboard_seat_names_are_short_with_full_name_tooltips(self):
+        seats = (
+            ("900001", "国信证券股份有限公司深圳红岭中路证券营业部", "国信 · 深圳红岭中路"),
+            ("900002", "国泰海通证券股份有限公司武汉紫阳东路证券营业部", "国泰海通 · 武汉紫阳东路"),
+        )
+        for index, (code, full_name, short_name) in enumerate(seats, start=1):
+            self.store.upsert_seat(operatedept_code=code, seat_name=full_name)
+            self.store.upsert_lhb_record(
+                trade_date=TARGET, stock_code=f"60000{index}", operatedept_code=code,
+                side="buy", amount=index * 100_000_000, reason="fixture",
+                source_provider="fixture", input_hash=f"seat-{code}",
+            )
+        self.store.conn.commit()
+        SiteBuilder(self.store, self.out).build(TARGET)
+        html = (self.out / "index.html").read_text(encoding="utf-8")
+        for code, full_name, short_name in seats:
+            self.assertIn(f'href="/people/{code}/" title="{full_name}">{short_name}</a>', html)
 
     def test_sector_members_are_separately_dated_reference(self):
         snapshot = self.store.conn.execute(

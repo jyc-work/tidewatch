@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>异动监管雷达 · 观潮</title>
@@ -12,8 +13,20 @@
 .reg-table{width:100%;table-layout:auto}.reg-table th,.reg-table td{padding:.65rem .45rem;vertical-align:top}.reg-metric{white-space:nowrap}.reg-row[hidden]{display:none!important}
 .reg-section{margin:1.1rem 0}.reg-risk{font-weight:650}.reg-events{padding:0;list-style:none}.reg-events li{padding:.55rem 0;border-bottom:1px solid var(--border,var(--line))}
 .reg-row details{min-width:8em}.reg-row summary{cursor:pointer}.reg-list-nav{display:flex;gap:1rem;align-items:center;margin:.75rem 0}.reg-list-nav button{font:inherit;color:inherit;background:none;border:1px solid var(--border,var(--line));padding:.2rem .55rem;border-radius:4px}
-@media(max-width:720px){.reg-table,.reg-table tbody{display:block}.reg-table thead{display:none}.reg-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem .4rem;padding:.65rem 0;border-bottom:1px solid var(--border,var(--line))}.reg-table td{display:block;padding:0;border:0;min-width:0}.reg-table td[data-label]::before{display:block;content:attr(data-label);color:var(--muted);font-size:.74rem}.reg-table td.reg-symbol{grid-column:span 2;white-space:normal}.reg-table td.reg-state{grid-column:span 2}.reg-table td.reg-evidence{grid-column:1 / -1}.reg-metric{white-space:normal}}
+.reg-symbol{width:22%;min-width:190px}.reg-symbol strong,.reg-symbol .reg-detail{white-space:normal;overflow-wrap:anywhere}.reg-symbol .reg-industry{display:block;max-width:100%}
+.reg-risk{display:inline-flex;align-items:center;width:fit-content;margin-top:.25rem;padding:.12rem .48rem;border:1px solid var(--line);border-radius:999px;font-size:.76rem;line-height:1.45;font-weight:650;white-space:nowrap}
+.reg-risk[data-risk="severe"]{color:var(--up-text,var(--up));border-color:rgba(246,70,93,.42);background:var(--up-soft,rgba(246,70,93,.12))}
+.reg-risk[data-risk="abnormal"]{color:var(--amber);border-color:rgba(246,184,74,.42);background:var(--amber-soft,rgba(246,184,74,.12))}
+.reg-risk[data-risk="near"]{color:var(--amber);border-color:rgba(246,184,74,.28);background:transparent}
+.reg-risk[data-risk="partial"],.reg-risk[data-risk="below"]{color:var(--muted);border-color:var(--line);background:transparent}
+.reg-events li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .5rem}.reg-events li>a{min-width:0}
+.reg-tag{display:inline-flex;align-items:center;padding:.06rem .38rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.66rem;line-height:1.45;white-space:nowrap}
+.reg-tag--severe{color:var(--up-text,var(--up));border-color:rgba(246,70,93,.4);background:var(--up-soft,rgba(246,70,93,.1))}
+.reg-tag--abnormal{color:var(--amber);border-color:rgba(246,184,74,.4);background:var(--amber-soft,rgba(246,184,74,.1))}
+.reg-tag--rule{font-family:var(--font-mono,ui-monospace,monospace);font-size:.64rem;letter-spacing:.01em;color:var(--text-2)}
+@media(max-width:720px){.reg-table,.reg-table tbody{display:block}.reg-table thead{display:none}.reg-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem .4rem;padding:.65rem 0;border-bottom:1px solid var(--border,var(--line))}.reg-table td{display:block;padding:0;border:0;min-width:0}.reg-table td[data-label]::before{display:block;content:attr(data-label);color:var(--muted);font-size:.74rem}.reg-table td.reg-symbol{grid-column:span 2;white-space:normal}.reg-table td.reg-state{grid-column:span 2}.reg-table td.reg-evidence{grid-column:1 / -1}.reg-metric{white-space:normal}.reg-symbol{width:auto;min-width:0}}
 </style>
+</head>
 <body>
 <header class="site">
   <a class="brand" href="/">观潮<span>A 股市场图谱</span></a>
@@ -43,13 +56,13 @@
     <tbody id="reg-rows">
     {% for r in rows %}
       <tr class="reg-row" data-query="{{ r.code }} {{ r.name }} {{ r.industry or '' }} {{ r.topics|join(' ') }}" data-market="{{ r.market }}" data-ladder="{{ r.ladder or 0 }}" data-risk="{{ r.risk }}" data-rank="{{ loop.index }}" data-distance="{{ r.nearest or '' }}" data-deviation="{{ r.windows['3'].value or '' }}">
-        <td class="reg-symbol"><strong>{{ r.name }}</strong><small class="reg-detail">{{ r.code }} · {{ '沪市' if r.market == 'SH' else '深市' }}</small><small class="reg-detail">{% if r.topics %}{{ r.topics[:3]|join('、') }}{% elif r.industry %}行业 {{ r.industry }}{% else %}—{% endif %}</small></td>
+        <td class="reg-symbol"><strong>{{ r.name }}</strong><small class="reg-detail">{{ r.code }} · {{ '沪市' if r.market == 'SH' else '深市' }}</small><small class="reg-detail{% if not r.topics and r.industry %} reg-industry{% endif %}"{% if not r.topics and r.industry %} title="行业 {{ r.industry }}"{% endif %}>{% if r.topics %}{{ r.topics[:3]|join('、') }}{% elif r.industry %}行业 {{ r.industry }}{% else %}—{% endif %}</small></td>
         <td data-label="收盘／连板">{{ r.price|number }}<small class="reg-detail">{{ (r.ladder ~ ' 板') if r.ladder else '—' }}</small></td>
         {% for n,w in r.windows.items() %}
         <td class="reg-metric" data-label="{{ n }}日偏离"><span class="reg-value{% if w.value is not none %} {{ 'up' if not w.value.startswith('-') else 'down' }}{% endif %}">{{ w.value|number }}{% if w.value is not none %}%{% endif %}</span>{% if w.days != n|int %}<small class="reg-detail">{{ w.days }}/{{ n }} 日</small>{% endif %}</td>
         {% endfor %}
         <td data-label="同向公告"><span>↑{{ r.same_direction.up }} ↓{{ r.same_direction.down }}</span><small class="reg-detail">10日归档</small></td>
-        <td class="reg-state" data-label="距阈值／状态"><span class="reg-value">{{ r.nearest|number }}{% if r.nearest is not none %} pp{% endif %}</span><small class="reg-risk">{{ risk[r.risk] }}</small>
+        <td class="reg-state" data-label="距阈值／状态"><span class="reg-value">{{ r.nearest|number }}{% if r.nearest is not none %} pp{% endif %}</span><small class="reg-risk" data-risk="{{ r.risk }}">{{ risk[r.risk] }}</small>
           {% for e in r.today_notices %}<small><a href="{{ e.document_url or e.url }}">{{ '交易所' if e.authority == 'exchange' else '上市公司' }}披露：{{ kinds[e.kind] }}</a></small>{% endfor %}</td>
         <td class="reg-evidence"><details class="reg-detail"><summary>窗口与证据</summary>
           <p>{{ r.rule.benchmark_name }} · <a href="{{ r.rule.source }}">{{ r.rule.id }}</a></p>
@@ -65,10 +78,10 @@
   <p id="reg-empty" class="reg-meta" {% if rows %}hidden{% endif %}>当前筛选无证券。</p>
   <nav class="reg-list-nav" aria-label="结果分页"><button id="reg-prev" type="button">上一页</button><span id="reg-page" role="status"></span><button id="reg-next" type="button">下一页</button></nav>
   <section class="reg-section"><h2>已归档公告</h2>
-    <ul class="reg-events">{% for e in events %}<li><a href="{{ e.document_url or e.url }}">{{ e.name }} {{ e.code }} · {{ kinds[e.kind] }}</a> <span class="reg-detail">{{ e.start }} 至 {{ e.end }} · {{ e.published }} 披露 · {{ '交易所' if e.authority == 'exchange' else '上市公司' }}</span></li>{% else %}<li class="reg-meta">暂无该日前的归档公告。</li>{% endfor %}</ul>
+    <ul class="reg-events">{% for e in events %}<li><a href="{{ e.document_url or e.url }}">{{ e.name }} {{ e.code }}</a> <span class="reg-tag{% if e.kind == 'severe' %} reg-tag--severe{% elif e.kind == 'abnormal' %} reg-tag--abnormal{% endif %}">{{ kinds[e.kind] }}</span> <span class="reg-detail">{{ e.start }} 至 {{ e.end }} · {{ e.published }} 披露 · {{ '交易所' if e.authority == 'exchange' else '上市公司' }}</span></li>{% else %}<li class="reg-meta">暂无该日前的归档公告。</li>{% endfor %}</ul>
   </section>
   <section class="reg-section"><h2>历史公告回放</h2><ul class="reg-events">
-    {% for e in replay %}<li><a href="{{ e.document_url or e.url }}">{{ e.name }} · {{ kinds[e.kind] }} · {{ e.start }} 至 {{ e.end }}</a> <span class="reg-detail">{{ e.rule }} · {{ {'match':'与公告一致','mismatch':'待核对偏差','missing':'行情缺失'}[e.result] }}{% if e.value is not none %} · 估算 {{ e.value|number }}%{% endif %}{% if e.official_value is defined %} · 披露 {{ e.official_value }}%{% else %} · 核对方向与阈值{% endif %}{% if e.diagnostic %} · {{ e.diagnostic }}{% endif %}</span></li>{% else %}<li class="reg-meta">暂无回放结果。</li>{% endfor %}
+    {% for e in replay %}<li><a href="{{ e.document_url or e.url }}">{{ e.name }} · {{ e.start }} 至 {{ e.end }}</a> <span class="reg-tag{% if e.kind == 'severe' %} reg-tag--severe{% elif e.kind == 'abnormal' %} reg-tag--abnormal{% endif %}">{{ kinds[e.kind] }}</span> <span class="reg-tag reg-tag--rule">{{ e.rule }}</span> <span class="reg-detail">{{ {'match':'与公告一致','mismatch':'待核对偏差','missing':'行情缺失'}[e.result] }}{% if e.value is not none %} · 估算 {{ e.value|number }}%{% endif %}{% if e.official_value is defined %} · 披露 {{ e.official_value }}%{% else %} · 核对方向与阈值{% endif %}{% if e.diagnostic %} · {{ e.diagnostic }}{% endif %}</span></li>{% else %}<li class="reg-meta">暂无回放结果。</li>{% endfor %}
   </ul></section>
   <details class="reg-section"><summary>规则与数据口径</summary>
     <p class="reg-meta">累计偏离是股票区间收益减分类指数区间收益，pp 表示百分点。接近阈值定义为估算值距适用阈值不超过 3 个百分点。股票前复权日线来自腾讯公开接口，指数日线来自新浪，候选来自观潮收盘池。历史证券状态和精确除权参考价有覆盖限制，短窗口仅按当前可计算区段展示。</p>

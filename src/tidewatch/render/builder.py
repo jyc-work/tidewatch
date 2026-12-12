@@ -193,12 +193,25 @@ def _pct(v: float | None) -> str:
 
 
 def _short_seat_name(name: str) -> str:
-    """Presentation only; preserve the full seat name and identifiers."""
-    m = re.fullmatch(r"(.+?)(?:证券)?(?:股份有限公司|有限责任公司|有限公司)(.*?)(?:证券营业部|营业部|分公司)", name)
-    if not m:
-        return name
-    broker, branch = m.groups()
-    return f"{broker} · {branch}" if branch else broker or name
+    """Shorten broker legal names for display; callers retain the original name."""
+    value = (name or "").strip()
+    if not value:
+        return value
+    legal_forms = (
+        "证券股份有限公司", "证券有限责任公司", "证券有限公司",
+        "股份有限公司", "有限责任公司", "有限公司",
+    )
+    for marker in legal_forms:
+        index = value.find(marker)
+        if index <= 0:
+            continue
+        broker = value[:index].strip()
+        branch = value[index + len(marker):].strip(" ·-—")
+        branch = re.sub(r"(?:证券)?营业部$", "", branch)
+        branch = re.sub(r"分公司$", "", branch)
+        branch = re.sub(r"证券$", "", branch).strip(" ·-—")
+        return f"{broker} · {branch}" if branch else broker
+    return value
 
 
 def _num(v: float | None, nd: int = 2) -> str:
@@ -527,8 +540,9 @@ class SiteBuilder:
         for r in raw["seats"]:
             code = str(r["operatedept_code"])
             m = meta.get(code, {})
+            full_name = r["seat_name"] or code
             seats.append({
-                "name": m.get("alias") or r["seat_name"] or code, "code": code,
+                "name": m.get("alias") or _short_seat_name(full_name), "full_name": full_name, "code": code,
                 "v_text": _num((r["buy"] or 0) / 1e8),
                 "pct": round((r["buy"] or 0) / mx_buy * 100, 1),
             })
