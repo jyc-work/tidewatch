@@ -2,11 +2,13 @@
 header.site:has([data-tw-ia]) {gap:clamp(5px, 1.6vw, 24px)}
 header.site:has([data-tw-ia]) .nav-shell::after {display:none}
 header.site nav[data-tw-ia] {overflow:visible;white-space:nowrap;flex-wrap:nowrap}
-header.site nav[data-tw-ia] a[aria-current], .tw-subnav a[aria-current] {
+header.site nav[data-tw-ia] a[aria-current] {
   color:var(--up-text, var(--up)); text-decoration:underline; text-underline-offset:5px;
 }
+.tw-subnav a[aria-current] {position:relative;color:var(--selected-accent,var(--up-text,var(--up)));text-decoration:none}
+.tw-subnav a[aria-current]::after {content:"";position:absolute;inset-inline:0;bottom:0;height:2px;background:var(--selected-accent,var(--up));border-radius:2px}
 .tw-subnav {
-  display:flex; flex-wrap:nowrap; overflow-x:auto; gap:1.2rem; margin-inline:auto;
+  display:flex; flex-wrap:nowrap; overflow-x:auto; column-gap:clamp(18px,2vw,28px); row-gap:0; align-items:center; margin-inline:auto;
   padding:0 clamp(14px,3vw,34px); max-width:1440px; border-bottom:1px solid var(--line-soft,var(--line));
   scrollbar-width:thin; font-size:.88rem;
 }
@@ -15,15 +17,20 @@ header.site nav[data-tw-ia] a[aria-current], .tw-subnav a[aria-current] {
 .tw-regulatory, .tw-market-more {border-block-start:1px solid var(--line); margin:1rem 0; padding:.8rem 0}
 .tw-regulatory h2 {font-size:1rem; margin:0 0 .4rem}
 .tw-regulatory summary, .tw-market-more summary {font-weight:650; cursor:pointer}
+.tw-market-more .tw-archive-note {margin-inline-start:.35rem;color:var(--muted);font-size:.82em;font-weight:400}
 .tw-snapshot {color:var(--muted); margin:.35rem 0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
 .tw-regulatory a {text-decoration:underline;text-underline-offset:4px}
 .tw-regulatory a:hover {color:var(--up-text,var(--up))}
+.tw-regulatory .tw-radar-link {display:inline-flex;align-items:center;gap:.3rem;color:var(--accent);font-weight:650;text-decoration:none}
+.tw-regulatory .tw-radar-link:hover {color:var(--up-text,var(--up));text-decoration:none}
 .tw-market-more .dash-grid:first-of-type {margin-top:1rem}
-.tw-market-snapshot dl {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-block:1px solid var(--line); margin:.4rem 0 0}
-.tw-market-snapshot dl div {padding:.6rem .75rem; border-inline-start:1px solid var(--line)}
-.tw-market-snapshot dl div:first-child {border-inline-start:0}
-.tw-market-snapshot dt {font-size:.85rem;color:var(--muted)}
-.tw-market-snapshot dd {margin:.1rem 0 0;font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums}
+.tw-market-snapshot dl, .tw-market-more .kpis {border-block:1px solid var(--line)}
+.tw-market-snapshot dl {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:.4rem 0 0}
+.tw-market-more .kpis {grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:.4rem 0 1.5rem}
+.tw-market-snapshot dl div, .tw-market-more .kpi {padding:.6rem .75rem;border:0;border-inline-start:1px solid var(--line);background:transparent;border-radius:0}
+.tw-market-snapshot dl div:first-child, .tw-market-more .kpi:first-child {border-inline-start:0}
+.tw-market-snapshot dt, .tw-market-more .kpi .k {font-size:.85rem;color:var(--muted)}
+.tw-market-snapshot dd, .tw-market-more .kpi .v {margin:.1rem 0 0;font-size:1.4rem;font-weight:650;font-family:var(--font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums}
 .tw-market-snapshot .tw-snapshot {margin-block-start:.4rem}
 main:has(.tw-market-snapshot) {padding-bottom:1rem}
 body:has(.tw-market-snapshot) footer.site {margin-top:.7rem}
@@ -50,6 +57,9 @@ body:has(#preview) {background:var(--paper); color:var(--text)}
 body:has(#preview) select, body:has(#preview) #links a {background:var(--surface); color:var(--text)}
 @media (max-width:720px) {
   .tw-desk {grid-template-columns:minmax(0,1fr);gap:1rem}
+  .tw-market-snapshot dl, .tw-market-more .kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tw-market-snapshot dl div:nth-child(odd), .tw-market-more .kpi:nth-child(odd) {border-inline-start:0}
+  .tw-market-snapshot dl div:nth-child(n+3), .tw-market-more .kpi:nth-child(n+3) {border-block-start:1px solid var(--line)}
   header.site:has([data-tw-ia]) {padding-inline:9px; min-height:44px}
   header.site:has([data-tw-ia]) .brand span {display:none}
   header.site .nav-shell:has([data-tw-ia]) {flex:1 1 0}

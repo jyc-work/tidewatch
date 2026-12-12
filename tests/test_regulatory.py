@@ -171,3 +171,42 @@ def test_verified_qinghuangdao_resumption_uses_last_traded_close():
     result = evaluate(sessions, rule, [notice])
     assert result["windows"]["30"]["days"] == 2
     assert result["windows"]["30"]["reset_anchor"] == ("2026-11-04", False)
+
+
+def test_regulatory_render_includes_shared_navigation_risk_and_notice_tags(tmp_path):
+    def window(value, days):
+        return {
+            "value": value, "days": days, "lower": -20, "upper": 20,
+            "distance": "0.90", "closest_start": "2026-12-10",
+            "closest_value": value, "reset_anchor": None,
+        }
+
+    row = {
+        "code": "600000", "name": "测试样本", "market": "SH", "ladder": 2,
+        "industry": "旅游及景区", "topics": [], "risk": "abnormal", "nearest": "0.90",
+        "price": "12.34",
+        "windows": {"3": window("19.10", 3), "10": window("18.20", 10), "30": window("17.30", 30)},
+        "same_direction": {"up": 1, "down": 0},
+        "rule": {"benchmark_name": "上证A股指数", "source": "https://www.sse.com.cn/", "id": "SSE-main-2026"},
+        "turnover": None, "events": [], "today_notices": [],
+    }
+    archived = {
+        "name": "测试严重异常", "code": "600000", "kind": "severe",
+        "start": "2026-12-01", "end": "2026-12-03", "published": "2026-12-04",
+        "authority": "issuer", "url": "https://static.sse.com.cn/example.pdf",
+    }
+    replayed = {
+        "name": "测试异常", "kind": "abnormal", "start": "2026-12-01", "end": "2026-12-03",
+        "rule": "SSE-main-2026", "result": "match", "value": "20.00",
+        "url": "https://static.sse.com.cn/replay.pdf", "diagnostic": None,
+    }
+    out = tmp_path / "regulatory"
+    render(out, "2026-12-12", [row], 1, [archived], [replayed])
+    html = (out / "index.html").read_text(encoding="utf-8")
+    assert "/assets/site-ia.css" in html
+    assert 'class="tw-subnav"' in html
+    assert 'data-risk="abnormal"' in html
+    assert "reg-tag--severe" in html
+    assert "reg-tag--abnormal" in html
+    assert "reg-tag--rule" in html
+    assert "SSE-main-2026" in html

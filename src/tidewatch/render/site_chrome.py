@@ -94,6 +94,7 @@ def adapt(html: str, path: str, prefix: str = "", *, english: bool = False, tgb:
         end = html.find("</main>", start) if start >= 0 else -1
         if end > start:
             details = "More market data" if english else "展开更多市场数据"
+            archive_note = " (historical archived snapshots)" if english else "（历史归档快照）"
             suffix = html[end:]
             old_date = re.search(r"<div>(?:快照交易日|Snapshot date)[:：]\s*(\d{4}-\d{2}-\d{2})</div>", suffix)
             date_note = ""
@@ -101,7 +102,8 @@ def adapt(html: str, path: str, prefix: str = "", *, english: bool = False, tgb:
                 label = "Archived overview · " if english else "归档概况 · "
                 date_note = f'<p class="tw-snapshot">{label}{old_date[1]}</p>'
                 suffix = suffix[:old_date.start()] + suffix[old_date.end():]
-            html = (html[:start] + '<details class="tw-market-more"><summary>' + details + "</summary>"
+            html = (html[:start] + '<details class="tw-market-more"><summary>' + details
+                    + f'<span class="tw-archive-note">{archive_note}</span></summary>'
                     + date_note + html[start:end].strip() + "</details>" + suffix)
         anomaly = market_snapshot(prefix, english) + panel(prefix, english)
         before_details = html.find('<details class="tw-market-more">')
@@ -132,7 +134,7 @@ def panel(prefix: str, english: bool, symbol: str = "") -> str:
     target = f"{base}/regulatory/" + (f"?stock={symbol}" if symbol else "")
     info = (f'<p class="tw-snapshot" lang="{"en" if english else "zh-CN"}" '
             f'data-tw-snapshot="{base}/regulatory/summary.json" data-symbol="{symbol}">'
-            f'{empty}</p>{link(target, action)}')
+            f'{empty}</p><a class="tw-radar-link" href="{escape(target, quote=True)}">{escape(action)} →</a>')
     if symbol:
         return f'<details id="regulatory" class="tw-regulatory"><summary>{title}</summary>{info}</details>'
     return f'<section class="tw-regulatory" aria-label="{title}"><h2>{title}</h2>{info}</section>'
