@@ -163,11 +163,11 @@ def hub(home: str, path: str, prefix: str, english: bool, tgb: str, *, follow: s
         if english:
             lead, recent, activity, open_studio, loading = (
                 "Review closing reports and check the latest generation runs.", "Latest reports",
-                "Recent runs", "Open Report Studio", "Loading report archive…")
+                "Recent runs", "Open Report Studio →", "Loading report archive…")
         else:
             lead, recent, activity, open_studio, loading = (
                 "收盘后查看当期图报、回看历史归档，核对生成任务。", "最近一期图报",
-                "近期生成记录", "打开图报中心", "正在读取图报归档…")
+                "近期生成记录", "打开图报中心 →", "正在读取图报归档…")
         content = (
             f'<h1>{title}</h1><p class="tw-desk-lead">{lead}</p>'
             f'<div class="tw-desk" data-tw-workbench="{base}" lang="{"en" if english else "zh-CN"}">'

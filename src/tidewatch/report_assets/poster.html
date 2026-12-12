@@ -7,7 +7,7 @@
 <script defer src="{{ assets }}/echarts.min.js"></script><script defer src="{{ assets }}/poster.js"></script>
 </head>
 <body>
-<article id="poster" class="{{ theme }} size-{{ height }}{% if report.rows|length < 9 %} sparse{% endif %}{% if report.rows|length >= 17 %} dense{% endif %}{% if report.status == 'missing' %} missing{% endif %}" style="--poster-height:{{ height }}px">
+<article id="poster" data-report-key="{{ report.key }}" class="{{ theme }} size-{{ height }}{% if report.rows|length < 9 %} sparse{% endif %}{% if report.rows|length >= 17 %} dense{% endif %}{% if report.status == 'missing' %} missing{% endif %}" style="--poster-height:{{ height }}px">
   <header>
     <div class="brand"><svg viewBox="0 0 32 24" width="32" height="24" aria-hidden="true"><path d="M1 19 10 12 17 16 30 3" fill="none" stroke="currentColor" stroke-width="3"/></svg>观潮 <span>REPORT STUDIO</span></div>
     <div class="date">{{ day }}</div>

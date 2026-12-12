@@ -53,7 +53,18 @@ class TestRender(unittest.TestCase):
         self.assertIn('data-tw-workbench="/reports/"', desk)
         self.assertIn('data-desk-reports', desk)
         self.assertIn('data-desk-jobs', desk)
+        self.assertIn("打开图报中心 →", desk)
         self.assertEqual(desk.count('/assets/site-ia.js'), 1)
+
+
+    def test_workbench_rows_have_full_row_links_and_status_markers(self):
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "src/tidewatch/render/assets/site-ia.css").read_text(encoding="utf-8")
+        js = (root / "src/tidewatch/render/assets/site-ia.js").read_text(encoding="utf-8")
+        self.assertIn(".tw-desk-row-link:hover", css)
+        self.assertIn(".tw-desk-state::before", css)
+        self.assertIn('target.className = "tw-desk-row-link"', js)
+        self.assertIn('arrow.textContent = "→"', js)
 
     def test_historical_charts_exclude_later_prices(self):
         self.store.conn.execute("DELETE FROM kline WHERE symbol=?", ("sector:881121",))

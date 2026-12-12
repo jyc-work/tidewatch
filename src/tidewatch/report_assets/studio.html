@@ -13,9 +13,11 @@
     <label>风格 <select id="theme"><option value="research">金融研究</option><option value="social">自媒体传播</option></select></label>
     <label>尺寸 <select id="height"><option value="1920">1080 × 1920</option><option value="1440">1080 × 1440</option><option value="1080">1080 × 1080</option></select></label>
   </form>
-  <p id="state" role="status">正在读取归档…</p>
+  <div class="studio-toolbar">
+    <p id="state" role="status">正在读取归档…</p>
+    <div id="links" hidden><a id="preview-link" target="_blank" rel="noopener">打开网页预览</a><a id="download" download>下载高清 PNG</a></div>
+  </div>
   <p id="job" role="status" hidden></p>
-  <div id="links" hidden><a id="preview-link" target="_blank" rel="noopener">打开网页预览</a><a id="download" download>下载高清 PNG</a></div>
   <iframe id="preview" title="图报预览" hidden loading="lazy" sandbox="allow-scripts"></iframe>
   <details id="jobs" hidden><summary>生成记录</summary><ul></ul></details>
 </main>
