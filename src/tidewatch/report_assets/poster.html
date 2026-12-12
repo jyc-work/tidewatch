@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ report.title }} · {{ day }}</title>
+<link rel="stylesheet" href="{{ assets }}/poster.css">
+<script defer src="{{ assets }}/echarts.min.js"></script><script defer src="{{ assets }}/poster.js"></script>
+</head>
+<body>
+<article id="poster" class="{{ theme }} size-{{ height }}{% if report.rows|length < 9 %} sparse{% endif %}{% if report.rows|length >= 17 %} dense{% endif %}{% if report.status == 'missing' %} missing{% endif %}" style="--poster-height:{{ height }}px">
+  <header>
+    <div class="brand"><svg viewBox="0 0 32 24" width="32" height="24" aria-hidden="true"><path d="M1 19 10 12 17 16 30 3" fill="none" stroke="currentColor" stroke-width="3"/></svg>观潮 <span>REPORT STUDIO</span></div>
+    <div class="date">{{ day }}</div>
+    <h1>{{ report.title }}</h1><p>{{ report.subtitle }}</p>
+  </header>
+  <main>
+    {% if report.metrics %}<div class="metrics">{% for label,value in report.metrics %}
+      <div><strong class="{{ 'positive' if label in ['涨停','收盘涨停'] else 'negative' if label == '跌停池' else '' }}">{{ value }}</strong><span>{{ label }}</span></div>
+    {% endfor %}</div>{% endif %}
+    {% if report.chart %}<div id="chart" role="img" aria-label="{{ report.subtitle }}"></div>
+      <script type="application/json" id="chart-data">{{ report.chart|tojson }}</script>{% endif %}
+    {% if report.rows %}<table><thead><tr><th scope="col">#</th>{% for name in report.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in report.rows %}<tr><td class="rank">{{ loop.index }}</td><th scope="row"><span title="{{ row.label }}">{{ row.label }}</span>{% if row.detail %}<small title="{{ row.detail }}">{{ row.detail }}</small>{% endif %}</th>
+      {% for value in row.cells %}<td class="{{ 'positive' if value.startswith('+') else 'negative' if value.startswith('-') else '' }}">{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>{% endif %}
+    {% if report.issues %}<aside><b>{{ '数据缺失' if report.status == 'missing' else '数据覆盖有缺口' }}</b>
+      {% for issue in report.issues %}<p>{{ issue }}</p>{% endfor %}</aside>{% endif %}
+  </main>
+  <footer><div>数据日期 {{ day }}　·　生成 {{ generated }}（北京时间）</div>
+    <div>来源 {{ report.source }}</div>{% if report.method %}<div>口径 {{ report.method }}</div>{% endif %}</footer>
+</article>
+</body>
+</html>

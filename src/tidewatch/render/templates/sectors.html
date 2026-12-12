@@ -3,7 +3,7 @@
 {% block content %}
 <p class="eyebrow">{{ t["eyebrow.sectors"] }}</p>
 <h1>{{ t["sectors.title"] }}</h1>
-<p class="subtitle">{{ t["sectors.subtitle"] }}</p>
+<p class="subtitle">{{ t["sectors.subtitle"] }}{% if sectors %} · {{ t["footer.snapshot"] }} <time datetime="{{ trade_date }}">{{ trade_date }}</time>{% endif %}</p>
 {% if scope %}
 <p class="scope">
   {{ t["sectors.scope_label"] }}：

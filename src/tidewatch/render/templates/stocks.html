@@ -3,7 +3,7 @@
 {% block content %}
 <p class="eyebrow">{{ t["eyebrow.stocks"] }}</p>
 <h1>{{ t["stocks.title"] }}</h1>
-<p class="subtitle">{{ t["stocks.subtitle"] }}</p>
+<p class="subtitle">{{ t["stocks.subtitle"] }}{% if stocks %} · {{ t["footer.snapshot"] }} <time datetime="{{ trade_date }}">{{ trade_date }}</time>{% endif %}</p>
 {% if stocks %}
 <div class="list-toolbar">
   <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
@@ -30,7 +30,7 @@
   <tbody>
   {% for s in stocks %}
     <tr>
-      <td><a href="{{ prefix }}/stocks/{{ s.code }}/">{{ s.name }}</a></td>
+      <td><a href="{{ prefix }}/stocks/{{ s.code }}/">{{ s.name }}</a><span class="stock-mobile-code">{{ s.code }}</span></td>
       <td class="code">{{ s.code }}</td>
       <td class="num">{{ s.close_text }}</td>
       <td class="num {{ s.cls }}">{{ s.pct_text }}</td>

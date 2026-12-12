@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ protocol.title }} · 观潮研究</title>
+<style>
+:root{color-scheme:light dark;--ink:#182735;--paper:#f8f7f2;--muted:#4b5e6b;--rule:#aeb9bb;--accent:#a82636;--bar:#ad3345}
+@media(prefers-color-scheme:dark){:root{--ink:#e7edf2;--paper:#101b28;--muted:#adbecb;--rule:#435465;--accent:#ff8895;--bar:#e96977}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:22px clamp(16px,4vw,46px) 45px}header{border-top:5px solid var(--accent);border-bottom:1px solid var(--rule);padding:10px 0 18px}
+h1{font-size:clamp(26px,5vw,43px);line-height:1.25;margin:12px 0}h2{font-size:21px;margin:22px 0 6px}
+p{margin:6px 0}.meta,small,figcaption{color:var(--muted)}a{color:var(--accent)}.main-result{border-left:4px solid var(--accent);padding-left:14px}
+.plot-row{display:grid;grid-template-columns:4.2em minmax(0,1fr) 5.5em;align-items:center;gap:10px;padding:5px 0}
+.plot-row svg{width:100%;height:14px}.plot-row rect{fill:var(--bar)}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+figure{margin:0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
+details{margin-top:15px}summary{cursor:pointer;color:var(--accent)}footer{border-top:1px solid var(--rule);margin-top:25px;padding-top:12px;overflow-wrap:anywhere}ul{padding-left:1.3em}
+@media(max-width:500px){body{font-size:14px}th,td{padding:5px}.plot-row{gap:5px}}
+</style></head><body><main>
+<header><div class="meta">观潮研究 · {{ protocol.study_id }} · 私有归档</div><h1>{{ protocol.title }}</h1>
+<p>{{ protocol.start }} 至 {{ protocol.end }} · 主板非 ST · 历史冻结批次</p></header>
+<section><h2>主比较 · 四板及以上对二板</h2><div class="main-result">
+<p>次日晋级率差 <strong>{{ result.primary.difference|pp }} 个百分点</strong>{% if result.primary.ci95 %}，95% 区间 {{ result.primary.ci95[0]|pp }} 至 {{ result.primary.ci95[1]|pp }} 个百分点{% endif %}。</p>
+<p>{{ {"supported_in_batch":"本历史批次支持所设方向。","not_supported":"本批次未能支持所设方向。","insufficient":"有效样本不足以判断。"}[result.primary.status] }}</p>
+<small>按 {{ result.primary.dates }} 个信号日重采样。该区间用于历史描述。</small></div></section>
+<section><h2>次日收盘晋级率</h2>
+<figure aria-label="按高度分组的次日晋级率">
+{% for key in groups %}{% set g=result.groups[key] %}
+<div class="plot-row"><span>{{ key }} 板</span>
+<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ (g.promotion_rate or 0) * 100 }}" height="8"/></svg>
+<span class="num">{{ g.promotion_rate|pct }}</span></div>{% endfor %}
+<figcaption>柱长以 100% 为满刻度。有效样本 {{ result.population.evaluated }} 个，候选 {{ result.population.candidates }} 个。</figcaption></figure></section>
+<section><h2>晋级失败时的价格变化</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-label="分组统计"><table>
+<thead><tr><th>板高</th><th>晋级 / 有效</th><th>未评价</th><th>失败收盘中位</th><th>失败收盘 P10</th><th>失败收盘 ≤−5%</th><th>次日一价涨停</th></tr></thead>
+<tbody>{% for key in groups %}{% set g=result.groups[key] %}
+<tr><th scope="row">{{ key }}</th><td class="num">{{ g.promoted }} / {{ g.evaluated }}</td><td class="num">{{ g.candidates-g.evaluated }}</td>
+<td class="num">{{ g.failed_close_median|pct }}</td><td class="num">{{ g.failed_close_p10|pct }}</td><td class="num">{{ g.failed_tail_rate|pct }}</td><td class="num">{{ g.one_price_up }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="meta">失败收盘变化按次日收盘相对信号日收盘计算，属于价格观测。未评价分原因列于结果 JSON。</p>
+<details><summary>年度晋级率</summary><div class="tablewrap" tabindex="0" role="region" aria-label="年度晋级率"><table>
+<thead><tr><th>年度</th>{% for key in groups %}<th>{{ key }} 板</th>{% endfor %}</tr></thead>
+<tbody>{% for year, rows in result.annual.items() %}<tr><th scope="row">{{ year }}</th>{% for key in groups %}
+<td class="num">{% if key in rows %}{{ rows[key].promotion_rate|pct }} <small>({{ rows[key].evaluated }})</small>{% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div></details></section>
+<section><h2>证据与边界</h2><p>{{ protocol.outcome }}</p><p>{{ protocol.costs }}</p><p>{{ protocol.tradability }}</p>
+<ul>{% for item in protocol.limitations %}<li>{{ item }}</li>{% endfor %}</ul></section>
+<footer><div>来源 {{ manifest.dataset }} · 原始事件 {{ manifest.raw_events }} · 版本 {{ manifest.version }}</div>
+<div>生成于 {{ manifest.generated_at }} · <a href="protocol.json">协议</a> · <a href="manifest.json">输入输出哈希</a> · <a href="results.json">结果 JSON</a> · <a href="sample.csv.gz">样本</a></div></footer>
+</main></body></html>

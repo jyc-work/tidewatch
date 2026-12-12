@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "table_scroll.html" import scroll_table, pagination %}
 {% block content %}
 <p class="subtitle"><a href="{{ prefix }}/sectors/">{{ t["sectors.detail.back"] }}</a></p>
 <h1>{{ s.name }}</h1>
@@ -31,6 +32,21 @@
 
 <div class="card">
   <h2>{{ t["sectors.detail.members"] }}</h2>
+  {% if members %}
+  <p class="subtitle">{{ t["sectors.detail.member_reference"].format(date=member_date, count=members|length) }}</p>
+  {% call scroll_table(t["sectors.detail.members"], t["table.swipe"]) %}
+  <table class="data">
+    <thead><tr><th>{{ t["stocks.col.code"] }}</th><th>{{ t["stocks.col.name"] }}</th></tr></thead>
+    <tbody>
+    {% for item in members %}
+    <tr><td class="code">{{ item.stock_code }}</td><td>{{ item.stock_name or item.stock_code }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+  {{ pagination(t, t["sectors.detail.members"]) }}
+  {% else %}
   <p class="subtitle">{{ t["sectors.detail.nomembers"] }}</p>
+  {% endif %}
 </div>
 {% endblock %}

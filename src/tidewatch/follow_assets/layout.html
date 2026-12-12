@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<title>{% block title %}关注实盘{% endblock %} · 观潮</title>
+<style>
+:root{color-scheme:light dark;--text:light-dark(#202124,#eee);--muted:light-dark(#555,#aaa);--line:light-dark(#ddd,#323232);--surface:light-dark(white,#111);--surface-raised:light-dark(#f3f3f3,#1a1a1a)}
+body{margin:0;background:light-dark(#fafafa,#090909);color:var(--text);font:15px/1.6 system-ui,sans-serif}
+header,main{max-width:1120px;margin:auto;padding:1rem clamp(1rem,3vw,2rem)}
+</style>
+<style id="follow-module-style">
+.follow-archive{min-width:0;width:100%;padding-inline:clamp(1rem,3vw,2rem)}
+.follow-archive a,.follow-archive a:visited{color:var(--text-2,var(--text));text-decoration:none}
+.follow-archive a:hover,.follow-archive a:focus-visible{color:var(--accent-hover,var(--text));text-decoration:underline;text-underline-offset:.22em}
+.follow-archive :is(.panel,article){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:clamp(.8rem,2vw,1.2rem);margin:.75rem 0}
+.follow-archive .meta{color:var(--muted);font-size:.88rem}.follow-archive .scroll{overflow-x:auto}
+.follow-archive table{width:100%;border-collapse:collapse}.follow-archive :is(td,th){text-align:left;border-bottom:1px solid var(--line);padding:.55rem .75rem}
+.follow-archive :is(td,th):not(:first-child){white-space:nowrap}.follow-archive td:first-child{min-width:8rem}
+.follow-archive :is(td,th).numeric{text-align:right;font-variant-numeric:tabular-nums}
+.follow-archive .return-up{color:var(--up-text,#e16770)}.follow-archive .return-down{color:var(--down-text,#56be96)}
+.follow-archive .metrics{background:var(--surface-raised);border:1px solid var(--line-soft,var(--line));border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:1rem;margin:1rem 0;padding:.9rem 1rem}
+.follow-archive dt{font-size:.85rem;color:var(--muted)}.follow-archive dd{margin:0;font-variant-numeric:tabular-nums}
+.follow-archive .body{white-space:pre-wrap;overflow-wrap:anywhere;max-width:72ch;line-height:1.75}
+.follow-archive summary{cursor:pointer}.follow-archive :is(article,section):target{scroll-margin-top:1rem}
+.follow-archive img{max-width:100%;height:auto}.follow-archive .follow-jumps{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid var(--line);margin-block:.5rem 1rem}
+.follow-archive .follow-jumps a{padding:.45rem .75rem;border-bottom:2px solid transparent}
+.follow-archive:not(:has(:target)) .follow-jumps a:first-child,
+.follow-archive:has(#feed:target,#feed :target) .follow-jumps a[href="#feed"],
+.follow-archive:has(#authors:target,#authors :target) .follow-jumps a[href="#authors"],
+.follow-archive:has(#reports:target,article:target) .follow-jumps a[href="#reports"]{border-bottom-color:var(--accent,currentColor)}
+.follow-archive:has(#authors:target, #authors :target, #reports:target, #reports :target) #feed,
+.follow-archive:not(:has(#authors:target,#authors :target)) #authors,
+.follow-archive:not(:has(#reports:target,#reports :target)) #reports{display:none}
+.follow-archive .snapshot{margin-top:16px}.follow-archive .snapshot summary{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:.35rem .65rem}
+.follow-archive .snapshot summary::before{content:"▸ ";color:var(--muted)}.follow-archive .snapshot[open] summary::before{content:"▾ "}
+.follow-archive .snapshot img{display:block;margin-top:.75rem}.follow-archive .provenance{color:var(--muted);font-size:.82rem;margin-top:1rem}
+.follow-archive .provenance summary{display:list-item}.follow-archive .author-grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
+.follow-archive .author-grid li{margin:0}.follow-archive .contest-links{display:flex;flex-wrap:wrap;gap:1rem}
+</style>
+<header><strong>{% if research_url %}<a href="{{ research_url }}">观潮 / 研究</a> / {% endif %}关注实盘</strong></header>
+<main class="follow-archive">
+{% block content %}{% endblock %}
+</main>
+</html>

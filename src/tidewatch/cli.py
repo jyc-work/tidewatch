@@ -14,6 +14,7 @@ from .pipeline.sectors import resolve_target_date, run_sectors
 from .render.builder import SiteBuilder
 from .render.i18n import SUPPORTED
 from .render.publish import count_pages, publish
+from .radar_live import export_radar_history
 from .store.db import Store
 from .http import HttpClient
 from .utils import ROOT, load_config, resolve
@@ -39,6 +40,19 @@ def _build(args) -> tuple[Store, HttpClient, dict]:
 
 def cmd_run(args) -> int:
     store, http, cfg = _build(args)
+
+    if args.stage == "members":
+        from .pipeline.members import MAPPINGS, collect_members
+        codes = list(dict.fromkeys(c.strip() for c in args.codes.split(","))) if args.codes else list(MAPPINGS)
+        try:
+            if args.date or set(codes) - MAPPINGS.keys():
+                print("REFUSED: members accepts only current reference lists and verified board codes",
+                      file=sys.stderr)
+                return 2
+            print("members", collect_members(store, http, codes))
+            return 0
+        finally:
+            store.close()
 
     if args.stage == "lhb":
         from .pipeline.lhb import run_lhb
@@ -172,6 +186,8 @@ def cmd_render(args) -> int:
 
     if args.publish:
         ok, msg = publish(out_new, out_final, min_pages=args.min_pages)
+        if ok:
+            export_radar_history(store.db_path, out_final / "radar" / "history")
         store.record_publish(d, res["pages"], "", "render-v1",
                              "published" if ok else "rejected", msg)
         print(("published: " if ok else "REFUSED: ") + msg)
@@ -194,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("run", help="执行数据管道")
     r.add_argument("--stage", default="sectors",
-                   choices=["sectors", "lhb", "radar", "stocks", "kline"])
+                   choices=["sectors", "lhb", "radar", "stocks", "kline", "members"])
     r.add_argument("--category", default="industry", choices=["industry", "concept"])
     r.add_argument("--date", help="目标交易日 YYYY-MM-DD（默认最近已收盘交易日）")
     r.add_argument("--codes", help="逗号分隔的板块代码，覆盖 config.sample")

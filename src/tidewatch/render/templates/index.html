@@ -14,6 +14,7 @@
 <div class="dash-grid">
   <div class="card">
     <h2>{{ t["index.dash.stage_title"] }}</h2>
+    {% if dash.dates.sectors %}<span class="side"><time datetime="{{ dash.dates.sectors }}">{{ dash.dates.sectors }}</time></span>{% endif %}
     {% for x in dash.stages %}
     <div class="bar-row"><span class="lbl">{{ x.label }}</span>
       <span class="bar"><i class="{{ x.cls }}" style="width:{{ x.pct }}%"></i></span>
@@ -23,6 +24,7 @@
 
   <div class="card">
     <h2>{{ t["index.dash.pool_title"] }}</h2>
+    {% if dash.dates.radar %}<span class="side"><time datetime="{{ dash.dates.radar }}">{{ dash.dates.radar }}</time></span>{% endif %}
     {% for x in dash.pools %}
     <div class="bar-row"><span class="lbl">{{ x.label }}</span>
       <span class="bar"><i class="{{ x.cls }}" style="width:{{ x.pct }}%"></i></span>
@@ -32,7 +34,7 @@
     <h2 style="margin-top:18px">{{ t["index.dash.ladder_title"] }}</h2>
     {% for x in dash.ladder %}
     <div class="bar-row"><span class="lbl">{{ x.label }}</span>
-      <span class="bar"><i style="width:{{ x.pct }}%"></i></span>
+      <span class="bar"><i class="ladder-fill" style="width:{{ x.pct }}%"></i></span>
       <span class="val">{{ x.n }}</span></div>
     {% endfor %}
     {% endif %}
@@ -43,6 +45,7 @@
   <div class="card">
     <div class="section-heading">
       <h2>{{ t["index.dash.sector_title"] }}</h2>
+    {% if dash.dates.sectors %}<span class="side"><time datetime="{{ dash.dates.sectors }}">{{ dash.dates.sectors }}</time></span>{% endif %}
       <a class="side" href="{{ prefix }}/sectors/">{{ t["index.dash.all"] }}</a>
     </div>
     {% for x in dash.sectors %}
@@ -56,10 +59,11 @@
   <div class="card">
     <div class="section-heading">
       <h2>{{ t["index.dash.seat_title"] }}</h2>
+    {% if dash.dates.seats %}<span class="side"><time datetime="{{ dash.dates.seats }}">{{ dash.dates.seats }}</time></span>{% endif %}
       <a class="side" href="{{ prefix }}/people/">{{ t["index.dash.all"] }}</a>
     </div>
     {% for x in dash.seats %}
-    <div class="bar-row"><span class="lbl"><a href="{{ prefix }}/people/{{ x.code }}/">{{ x.name }}</a></span>
+    <div class="bar-row seat-buy-row"><span class="lbl"><a href="{{ prefix }}/people/{{ x.code }}/" title="{{ x.full_name }}">{{ x.name }}</a></span>
       <span class="bar"><i style="width:{{ x.pct }}%"></i></span>
       <span class="val num">{{ x.v_text }}</span></div>
     {% endfor %}
@@ -70,6 +74,7 @@
 <div class="card">
   <div class="section-heading">
     <h2>{{ t["index.dash.stock_title"] }}</h2>
+    {% if dash.dates.stocks %}<span class="side"><time datetime="{{ dash.dates.stocks }}">{{ dash.dates.stocks }}</time></span>{% endif %}
     <a class="side" href="{{ prefix }}/stocks/">{{ t["index.dash.all"] }}</a>
   </div>
   {% for x in dash.stocks %}

@@ -1,15 +1,11 @@
 {% extends "base.html" %}
-{% from "table_scroll.html" import scroll_table %}
+{% from "table_scroll.html" import scroll_table, pagination %}
 {% block content %}
 <p class="eyebrow">{{ t["eyebrow.radar"] }}</p>
 <h1>{{ t["radar.title"] }}</h1>
-<p class="subtitle">{{ t["radar.subtitle"] }}</p>
-<div class="list-toolbar">
-  <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
-  <span class="filter-count" role="status"></span>
-</div>
-<p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
-
+{% include "radar_live.html" %}
+<div data-radar-static>
+<p class="subtitle">{{ t["footer.snapshot"] }} <time datetime="{{ trade_date }}">{{ trade_date }}</time></p>
 {% if ladder %}
 <div class="card">
   <div class="section-heading ladder-heading">
@@ -26,13 +22,68 @@
   </div>
 </div>
 {% endif %}
+</div>
 
+{% if intraday %}
+<div class="card" id="radar-intraday" data-filter-pool="intraday" data-intraday-date="{{ trade_date }}">
+  <h2>{{ t["radar.intraday.title"] }}</h2>
+  <p class="subtitle">{{ t["radar.intraday.coverage"].format(sessions=intraday.sessions, observed=intraday.observed) }}</p>
+  {% if intraday.events %}
+  {% call scroll_table(t["radar.intraday.title"], t["table.swipe"]) %}
+  <table class="data grid-t">
+    <thead><tr>
+      <th>{{ t["radar.intraday.time"] }}</th>
+      <th>{{ t["radar.col.name"] }}</th>
+      <th>{{ t["radar.col.code"] }}</th>
+      <th>{{ t["radar.intraday.window"] }}</th>
+      <th>{{ t["radar.intraday.rise"] }}</th>
+      <th>{{ t["radar.intraday.amount"] }}</th>
+      <th>{{ t["radar.intraday.close_pool"] }}</th>
+    </tr></thead>
+    <tbody>
+    {% for event in intraday.events %}
+      <tr>
+        <td>{{ event.time }}</td>
+        <td>{% if event.has_page %}<a href="{{ prefix }}/stocks/{{ event.code }}/">{{ event.name }}</a>{% else %}{{ event.name }}{% endif %}</td>
+        <td class="code">{{ event.code }}</td>
+        <td class="num">{{ event.minutes }}</td>
+        <td class="num up">{{ "%+.2f%%"|format(event.rise) }}</td>
+        <td class="num">{{ "{:,.0f}".format(event.amount / 10000) }}</td>
+        <td>{{ t["radar." ~ event.close_pool] if event.close_pool else t["radar.intraday.unclassified"] }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+  {{ pagination(t, t["radar.intraday.title"]) }}
+  {% elif intraday.observed %}
+  <p class="subtitle">{{ t["radar.intraday.no_events"] }}</p>
+  {% else %}
+  <p class="subtitle">{{ t["radar.intraday.insufficient"] }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div data-radar-static>
 {% for pool_key, pool in pools.items() %}
-<div class="card" id="radar-{{ pool_key }}" data-filter-pool="{{ pool_key }}">
-  <h2>{{ t["radar." + pool_key] }} <span class="subtitle" style="display:inline">({{ pool|length }})</span></h2>
+{% set show_seals = pool_key in seal_details %}
+<div class="card" id="radar-{{ pool_key }}"{% if pool_key != "up" %} data-filter-pool="{{ pool_key }}"{% endif %}>
+  <div class="section-heading radar-pool-heading">
+    <h2>{{ t["radar." + pool_key] }} <span class="radar-pool-count">({{ pool|length }})</span></h2>
+    {% if pool_key == "up" %}
+    <div class="list-toolbar">
+      <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
+      <span class="filter-count" role="status"></span>
+    </div>
+    {% endif %}
+  </div>
+  {% if pool_key == "up" %}
+  <p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
+  <div data-filter-pool="up">
+  {% endif %}
   {% if pool %}
   {% call scroll_table(t["radar." + pool_key], t["table.swipe"]) %}
-  <table class="data grid-t {% if pool_key == 'up' %}t-radar-up{% else %}t-radar{% endif %}">
+  <table class="data grid-t {% if pool_key == 'up' %}t-radar-up{% else %}t-radar{% endif %}{% if show_seals %} t-radar-seals-{{ pool_key }}{% endif %}">
     <thead><tr>
       <th>{{ t["radar.col.name"] }}</th>
       <th>{{ t["radar.col.code"] }}</th>
@@ -41,6 +92,14 @@
       <th>{{ t["radar.col.turnover"] }}</th>
       {% if pool_key == "up" %}<th>{{ t["radar.col.ladder"] }}</th>{% endif %}
       <th>{{ t["radar.col.industry"] }}</th>
+      {% if show_seals %}
+      <th>{{ t["radar.col.first_seal"] }}</th>
+      {% if pool_key == "up" %}
+      <th>{{ t["radar.col.last_seal"] }}</th>
+      <th>{{ t["radar.col.seal_fund"] }}</th>
+      {% endif %}
+      <th>{{ t["radar.col.break_times"] }}</th>
+      {% endif %}
     </tr></thead>
     <tbody>
     {% for s in pool %}
@@ -52,16 +111,34 @@
         <td class="num">{{ s.turnover_text }}</td>
         {% if pool_key == "up" %}<td class="num">{{ s.ladder or "-" }}</td>{% endif %}
         <td>{{ s.industry }}</td>
+        {% if show_seals %}
+        <td class="num">{{ s.first_seal or "—" }}</td>
+        {% if pool_key == "up" %}
+        <td class="num">{{ s.last_seal or "—" }}</td>
+        <td class="num">{{ s.seal_fund if s.seal_fund is not none else "—" }}</td>
+        {% endif %}
+        <td class="num">{{ s.break_times if s.break_times is not none else "—" }}</td>
+        {% endif %}
       </tr>
     {% endfor %}
     </tbody>
   </table>
   {% endcall %}
+  {{ pagination(t, t["radar." + pool_key]) }}
   {% else %}
-  <p class="subtitle">{{ t["empty"] }}</p>
+  <p class="subtitle">{{ t["radar.down_empty"] if pool_key == "down" and radar_received_at else t["empty"] }}</p>
   {% endif %}
+  {% if pool_key == "down" and down_check %}
+  <div>
+    <p class="subtitle">{{ t["radar.down_check"].format(eligible=down_check.eligible, time=down_check.observed_at) }}</p>
+    {% for hit in down_check.hits %}
+    <p><span class="code">{{ hit.code }}</span> {{ hit.name }} · {{ hit.close }} {{ t["radar.down_match"] }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if pool_key == "up" %}</div>{% endif %}
 </div>
 {% endfor %}
 
-<p class="subtitle">{{ t["radar.note"] }}</p>
+</div>
 {% endblock %}

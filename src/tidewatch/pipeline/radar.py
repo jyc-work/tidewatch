@@ -17,7 +17,7 @@ from ..utils import get_logger
 from .sectors import resolve_target_date
 
 log = get_logger("pipeline.radar")
-SCHEMA_VERSION = "em-pool-v1"
+SCHEMA_VERSION = "em-pool-v2"
 ALGORITHM_VERSION = "radar-v1"
 POOLS = ("up", "break", "down", "strong")
 
@@ -52,22 +52,33 @@ def run_radar(
     by_pool: dict[str, int] = {}
 
     try:
+        fetched = {}
+        errors = []
+        for pt in pools:
+            try:
+                fetched[pt] = src.limit_pool(target, pt)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("pool %s fetch failed: %s", pt, exc)
+                errors.append(f"{pt}: {exc}")
+        by_pool.update({pt: len(fetched.get(pt, ())) for pt in pools})
+        if errors:
+            store.finish_run(run_id, "failed", domain=src.last_host, row_count=0,
+                             schema_version=SCHEMA_VERSION, error_message="; ".join(errors)[:500])
+            return {"status": "failed", "target": target, "written": 0, "by_pool": by_pool}
         with store.transaction():
-            for pt in pools:
-                try:
-                    rows = src.limit_pool(target, pt)
-                except Exception as exc:  # noqa: BLE001
-                    log.warning("pool %s fetch failed: %s", pt, exc)
-                    by_pool[pt] = 0
-                    continue
-                by_pool[pt] = len(rows)
+            for pt, rows in fetched.items():
+                store.conn.execute("DELETE FROM limit_up WHERE trade_date=? AND pool_type=?",
+                                   (target, pt))
                 for r in rows:
                     store.upsert_limit_up(
                         trade_date=target, stock_code=r.stock_code, pool_type=pt,
                         name=r.name, pct_chg=r.pct_chg, turnover=r.turnover,
                         industry=r.industry, ladder=r.ladder, amount=r.amount,
                         source_provider=provider,
-                        input_hash=_hash([target, r.stock_code, pt, r.ladder, r.amount]),
+                        input_hash=_hash([target, r.stock_code, pt, r.ladder, r.amount,
+                                          r.first_seal, r.last_seal, r.seal_fund, r.break_times]),
+                        first_seal=r.first_seal, last_seal=r.last_seal,
+                        seal_fund=r.seal_fund, break_times=r.break_times,
                     )
                     written += 1
 

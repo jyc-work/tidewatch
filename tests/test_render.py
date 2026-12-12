@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import tempfile
 import unittest
@@ -41,13 +42,18 @@ class TestRender(unittest.TestCase):
 
     def test_page_count(self):
         res = SiteBuilder(self.store, self.out).build(TARGET)
-        # 每语言：首页 + 板块列表 + 游资列表 + 资金雷达 + 个股列表 + 3 个板块详情 = 8；× 2 = 16
-        self.assertEqual(res["pages"], 16)
-        self.assertEqual(count_pages(self.out), 16)
+        self.assertEqual(res["pages"], 24)
+        self.assertEqual(count_pages(self.out), 24)
         for p in ("index.html", "sectors/index.html", "sectors/881121/index.html",
-                  "people/index.html", "radar/index.html", "stocks/index.html"):
+                  "people/index.html", "radar/index.html", "stocks/index.html",
+                  "research/index.html", "workbench/index.html", "follow/index.html", "taoguba/index.html"):
             self.assertTrue((self.out / p).exists(), p)
             self.assertTrue((self.out / "en" / p).exists(), f"en/{p}")
+        desk = (self.out / "workbench/index.html").read_text(encoding="utf-8")
+        self.assertIn('data-tw-workbench="/reports/"', desk)
+        self.assertIn('data-desk-reports', desk)
+        self.assertIn('data-desk-jobs', desk)
+        self.assertEqual(desk.count('/assets/site-ia.js'), 1)
 
     def test_historical_charts_exclude_later_prices(self):
         self.store.conn.execute("DELETE FROM kline WHERE symbol=?", ("sector:881121",))
@@ -100,14 +106,17 @@ class TestRender(unittest.TestCase):
     def test_nav_highlight_not_always_sectors(self):
         """导航高亮跟随当前页（之前硬编码高亮板块图谱）。"""
         SiteBuilder(self.store, self.out).build(TARGET)
-        for path, expect in (("sectors/index.html", "sectors"),
-                             ("people/index.html", "people"),
-                             ("radar/index.html", "radar"),
-                             ("stocks/index.html", "stocks")):
+        for path, group in (("sectors/index.html", "/sectors/"), ("people/index.html", "/people/"),
+                            ("radar/index.html", "/radar/"), ("stocks/index.html", "/stocks/"),
+                            ("follow/index.html", "/follow/"), ("taoguba/index.html", "/follow/")):
             html = (self.out / path).read_text(encoding="utf-8")
-            self.assertIn(f'href="/{expect}/" class="active"', html, path)
-            # 只有一个 active
-            self.assertEqual(html.count('class="active"'), 1, path)
+            primary = re.search(r'<nav class="main site-nav"[^>]*>(.*?)</nav>', html)[1]
+            self.assertIn(f'href="{group}" class="active"', primary, path)
+            self.assertEqual(primary.count('class="active"'), 1, path)
+            self.assertEqual(primary.count("<a "), 5, path)
+        home = (self.out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-tw-snapshot="/regulatory/summary.json"', home)
+        self.assertIn('<details class="tw-market-more">', home)
 
     def test_sort_script_included(self):
         SiteBuilder(self.store, self.out).build(TARGET)
@@ -163,10 +172,59 @@ class TestRender(unittest.TestCase):
             stocks = (self.out / prefix / "stocks/index.html").read_text(encoding="utf-8")
             self.assertIn('class="ins-link empty-action"', stocks)
 
+    def test_intraday_radar_joins_only_same_day_closing_pools(self):
+        self.store.upsert_limit_up(
+            trade_date=TARGET, stock_code="600000", pool_type="up", name="Example",
+            pct_chg=10, turnover=2, industry="Bank", ladder=1,
+            amount=100, source_provider="fixture", input_hash="intraday",
+        )
+        self.store.conn.commit()
+        event = {"symbol": "sh600000", "seconds": 60, "rise_pct": 1.25,
+                 "amount_yuan": 1_500_000, "quote_time": f"{TARGET}T10:05:06+08:00"}
+        earlier = {**event, "quote_time": f"{TARGET}T10:04:06+08:00", "rise_pct": 1.0}
+        invalid = {**event, "quote_time": "2026-09-29T10:03:06+08:00", "rise_pct": 9.0}
+        blank = {**event, "symbol": "sz000001", "quote_time": f"{TARGET}T10:06:06+08:00"}
+        record = {"trade_date": TARGET, "source": "tencent",
+                  "evaluated": {"60": ["sh600000", "sz000001"], "180": []},
+                  "events": [earlier, event, invalid, blank]}
+        (self.tmpdir / f"{TARGET}-probe.json").write_text(json.dumps(record), encoding="utf-8")
+        with patch.dict("os.environ", {"TIDEWATCH_INTRADAY_DIR": str(self.tmpdir)}):
+            SiteBuilder(self.store, self.out).build(TARGET)
+        for folder, title, pool, unknown in (
+            ("", "盘中异动观察", "涨停池", "未见于收盘池"),
+            ("en", "Intraday Moves", "Limit-Up Pool", "No closing pool record"),
+        ):
+            radar = (self.out / folder / "radar/index.html").read_text(encoding="utf-8")
+            section = radar.split('id="radar-intraday"', 1)[1].split('id="radar-up"', 1)[0]
+            self.assertIn(title, section)
+            self.assertIn("10:05:06", section)
+            self.assertIn("+1.25%", section)
+            self.assertIn(pool, section)
+            self.assertIn(unknown, section)
+            self.assertNotIn("10:04:06", section)
+            self.assertNotIn("10:03:06", section)
+
     def test_seat_short_name(self):
         self.assertEqual(_short_seat_name("华宝证券股份有限公司上海东大名路证券营业部"),
                          "华宝 · 上海东大名路")
         self.assertEqual(_short_seat_name("机构专用"), "机构专用")
+
+    def test_sector_members_are_separately_dated_reference(self):
+        snapshot = self.store.conn.execute(
+            "INSERT INTO sector_member_snapshot (sector_code,trade_date,source_provider,input_hash) "
+            "VALUES ('881121','2026-12-02','eastmoney-f10-reference','fixture')"
+        ).lastrowid
+        self.store.conn.execute("INSERT INTO sector_member VALUES (?,?,?)",
+                                (snapshot, "688981", "中芯国际"))
+        self.store.conn.commit()
+        SiteBuilder(self.store, self.out).build(TARGET)
+        html = (self.out / "sectors/881121/index.html").read_text(encoding="utf-8")
+        en = (self.out / "en/sectors/881121/index.html").read_text(encoding="utf-8")
+        self.assertIn("2026-12-02 采集", html)
+        self.assertIn("collected 2026-12-02", en)
+        self.assertIn("中芯国际", html)
+        self.assertIn("data-pagination", html)
+        self.assertIn(TARGET, html)
 
     def test_sector_scope_label(self):
         """覆盖范围只计入目标日实际出数的板块。"""
@@ -188,6 +246,17 @@ class TestRender(unittest.TestCase):
             txt = f.read_text(encoding="utf-8")
             cjk = re.findall(r"[\u4e00-\u9fff]+", txt)
             self.assertEqual(cjk, [], f"hardcoded CJK in {f.name}: {cjk[:5]}")
+
+    def test_localized_theme_button_keeps_separate_html_attributes(self):
+        SiteBuilder(self.store,self.out).build(TARGET)
+        for page, light, dark in (
+            ('index.html', '切换浅色主题', '切换深色主题'),
+            ('en/index.html', 'Switch to light theme', 'Switch to dark theme'),
+        ):
+            with self.subTest(page=page):
+                content = (self.out/page).read_text(encoding='utf-8')
+                self.assertIn(f'data-theme-toggle aria-label="{light}"', content)
+                self.assertIn(f'data-theme-dark="{dark}"', content)
 
 
 class TestPublishGuard(unittest.TestCase):
@@ -248,6 +317,9 @@ class TestPublishGuard(unittest.TestCase):
                 (d / "assets").mkdir(parents=True)
             old = final / "assets/style.0123456789abcdef.css"
             old.write_text("old", encoding="utf-8")
+            feed = final / "radar/live.json"
+            feed.parent.mkdir()
+            feed.write_text("latest radar", encoding="utf-8")
             (new / "assets/style.fedcba9876543210.css").write_text("new", encoding="utf-8")
             (new / "index.html").write_text("new", encoding="utf-8")
             inode = final.stat().st_ino
@@ -255,6 +327,7 @@ class TestPublishGuard(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual(final.stat().st_ino, inode)
             self.assertEqual(old.read_text(encoding="utf-8"), "old")
+            self.assertEqual(feed.read_text(encoding="utf-8"), "latest radar")
             self.assertTrue((final / "assets/style.fedcba9876543210.css").exists())
 
 

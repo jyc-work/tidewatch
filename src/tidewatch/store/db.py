@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS sector_member_snapshot (
 CREATE TABLE IF NOT EXISTS sector_member (
   snapshot_id INTEGER NOT NULL,
   stock_code  TEXT NOT NULL,
+  stock_name  TEXT,
   PRIMARY KEY (snapshot_id, stock_code)
 );
 
@@ -114,9 +115,21 @@ CREATE TABLE IF NOT EXISTS limit_up (
   industry     TEXT,
   ladder       INTEGER,
   amount       REAL,
+  first_seal   TEXT,
+  last_seal    TEXT,
+  seal_fund    REAL,
+  break_times  INTEGER,
   source_provider TEXT NOT NULL,
   input_hash   TEXT NOT NULL,
   PRIMARY KEY (trade_date, stock_code, pool_type)
+);
+
+CREATE TABLE IF NOT EXISTS radar_limit_down_check (
+  trade_date  TEXT PRIMARY KEY,
+  observed_at TEXT NOT NULL,
+  eligible    INTEGER NOT NULL,
+  hits_json   TEXT NOT NULL,
+  input_hash  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS kline (
@@ -180,9 +193,14 @@ class Store:
         # 轻量 migration：为已存在的 limit_up 补列（旧库升级用）
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(limit_up)")}
         for col, typ in (("name", "TEXT"), ("pct_chg", "REAL"),
-                         ("turnover", "REAL"), ("industry", "TEXT")):
+                         ("turnover", "REAL"), ("industry", "TEXT"),
+                         ("first_seal", "TEXT"), ("last_seal", "TEXT"),
+                         ("seal_fund", "REAL"), ("break_times", "INTEGER")):
             if col not in cols:
                 self.conn.execute(f"ALTER TABLE limit_up ADD COLUMN {col} {typ}")
+        member_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(sector_member)")}
+        if "stock_name" not in member_cols:
+            self.conn.execute("ALTER TABLE sector_member ADD COLUMN stock_name TEXT")
         # stock_daily 同样补列
         scols = {r["name"] for r in self.conn.execute("PRAGMA table_info(stock_daily)")}
         for col, typ in (("name", "TEXT"), ("pe_ttm", "REAL"), ("pb", "REAL"),
@@ -385,13 +403,17 @@ class Store:
         self, *, trade_date: str, stock_code: str, pool_type: str,
         name: str, pct_chg: float, turnover: float, industry: str,
         ladder: int, amount: float, source_provider: str, input_hash: str,
+        first_seal: str | None = None, last_seal: str | None = None,
+        seal_fund: float | None = None, break_times: int | None = None,
     ) -> None:
         self.conn.execute(
             "INSERT OR REPLACE INTO limit_up (trade_date, stock_code, pool_type, name, "
-            "pct_chg, turnover, industry, ladder, amount, source_provider, input_hash) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "pct_chg, turnover, industry, ladder, amount, source_provider, input_hash, "
+            "first_seal, last_seal, seal_fund, break_times) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (trade_date, stock_code, pool_type, name, pct_chg, turnover, industry,
-             ladder, amount, source_provider, input_hash),
+             ladder, amount, source_provider, input_hash, first_seal, last_seal,
+             seal_fund, break_times),
         )
 
     def count_limit_up(self, trade_date: str, pool_type: str | None = None) -> int:

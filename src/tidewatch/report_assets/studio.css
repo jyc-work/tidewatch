@@ -1,0 +1,14 @@
+:root{color-scheme:dark;--bg:#0e1623;--card:#172435;--ink:#edf4fb;--muted:#aabbca;--line:#33475c;--link:#9bd7f1}
+*{box-sizing:border-box}body{font:16px/1.5 "Noto Sans CJK SC","Microsoft YaHei",sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}a{color:var(--link)}header,main{max-width:1120px;margin:auto;padding:18px 20px}
+header{display:flex;gap:24px;border-bottom:1px solid var(--line)}header a{text-decoration:none;font-weight:650}
+h1{font-size:clamp(1.75rem,4.2vw,2.6rem);margin:.25em 0 .65em}h1 span{font-size:.45em;color:var(--muted);white-space:nowrap}
+form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+label{display:grid;gap:5px;font-size:.875rem;color:var(--muted)}
+select,#links a{border:1px solid var(--line);border-radius:7px;background:var(--card);padding:9px 12px;color:var(--ink);font:inherit;min-height:40px}
+select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+#state,#job{color:var(--muted);margin:14px 0 9px}#links{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+#links a{text-decoration:none}#links a:hover,header a:hover{color:#ff7e8c}#download{font-weight:650}
+iframe{display:block;border:0;width:100%;background:var(--card);border-radius:8px}details{margin:16px 0;color:var(--muted)}
+summary{cursor:pointer}
+@media(max-width:620px){form{grid-template-columns:repeat(2,minmax(0,1fr))}header,main{padding-inline:14px}}

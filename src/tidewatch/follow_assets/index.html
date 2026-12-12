@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% from "parts.html" import note_table, calendar, article %}
+{% block content %}
+<h1>关注实盘</h1>
+<nav class="follow-jumps" aria-label="档案视图">
+  <a href="#feed">关注动态</a><a href="#authors">博主与收益日历</a><a href="#reports">笔记与报单</a>
+</nav>
+<section id="feed" aria-label="关注动态">
+  <ul class="author-grid">
+  {% for author in authors %}<li class="panel">
+    <a href="authors/{{ author.anchor }}/"><strong>{{ author.name }}</strong></a>
+    <p class="meta">{{ author.contests|length }} 个已归档比赛 · {{ author.notes|length }} 篇帖子</p>
+  </li>{% endfor %}
+  </ul>
+  {{ note_table(notes, true) }}
+</section>
+<section id="authors">
+<h2>博主与收益日历</h2>
+{% for author in authors %}
+<section class="panel" id="{{ author.anchor }}">
+  <h3><a href="authors/{{ author.anchor }}/">{{ author.name }}</a></h3>
+  {% if author.updated %}<p class="meta">最近更新 <time datetime="{{ author.updated }}">{{ author.updated|local_time }}</time></p>{% endif %}
+  {% for contest in author.contests if contest.rows %}
+  <h4>{{ contest.name }}</h4>
+  {{ calendar(contest.rows) }}
+  {% else %}<p>暂无已导入的收益日历</p>{% endfor %}
+  {% if author.coverage %}
+  <details><summary>查看日期覆盖</summary><ul>
+  {% for row in author.coverage %}<li>{{ row.trade_date }} · {{ {"not_published":"来源未发布","failed":"采集失败","unavailable":"当前无法访问","observed":"已观察"}[row.status] }}</li>{% endfor %}
+  </ul></details>{% endif %}
+</section>
+{% endfor %}
+</section>
+<section id="reports">
+<h2>笔记与报单详情</h2>
+{% for note in notes %}{{ article(note, "authors/" ~ note.author.anchor ~ "/") }}{% endfor %}
+</section>
+{% endblock %}

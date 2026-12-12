@@ -1,0 +1,49 @@
+{% macro note_table(notes, author_column=false) %}
+<div class="panel scroll"><table>
+<thead><tr><th>笔记或报单</th>{% if author_column %}<th>博主</th>{% endif %}<th>交易日</th><th class="numeric">当日收益率</th></tr></thead>
+<tbody>{% for note in notes %}<tr>
+<td><a href="#{{ note.anchor }}">{{ note.title }}</a></td>
+{% if author_column %}<td><a href="authors/{{ note.author.anchor }}/">{{ note.author.name }}</a></td>{% endif %}
+<td>{{ note.trade_date or '—' }}</td><td class="numeric return-{{ note.daily_return|return_tone }}">{{ note.daily_return|return_text }}</td>
+</tr>{% endfor %}</tbody></table></div>
+{% endmacro %}
+
+{% macro calendar(rows) %}
+{% set linked = rows|selectattr("note")|list %}
+{% set returns_only = rows|rejectattr("note")|list %}
+{% if linked %}
+<div class="scroll"><table><thead><tr><th>交易日</th><th>报单</th><th class="numeric">当日收益率</th></tr></thead><tbody>
+{% for day in linked %}<tr><td>{{ day.trade_date }}</td><td><a href="#{{ day.note.anchor }}">{{ day.note.title }}</a></td>
+<td class="numeric return-{{ day.daily_return|return_tone }}">{{ day.daily_return|return_text }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% if returns_only %}
+<details><summary>仅有收益数据 · {{ returns_only|length }} 个交易日</summary>
+<div class="scroll"><table><thead><tr><th>交易日</th><th class="numeric">当日收益率</th></tr></thead><tbody>
+{% for day in returns_only %}<tr><td>{{ day.trade_date }}</td><td class="numeric return-{{ day.daily_return|return_tone }}">{{ day.daily_return|return_text }}</td></tr>{% endfor %}
+</tbody></table></div></details>
+{% endif %}
+{% endmacro %}
+
+{% macro article(note, profile_url) %}
+<article id="{{ note.anchor }}">
+  <h3>{{ note.title }}</h3>
+  <p class="meta"><a href="{{ profile_url }}">{{ note.author.name }}</a> · 发布
+    <time datetime="{{ note.published_at }}">{{ note.published_at|local_time }}</time>
+    {% if note.trade_date %} · 交易日 {{ note.trade_date }}{% endif %}
+  </p>
+  <dl class="metrics">
+    {% if note.daily_return %}<div><dt>当日收益率</dt><dd class="return-{{ note.daily_return|return_tone }}">{{ note.daily_return|return_text }}</dd></div>{% endif %}
+    {% if note.net_assets %}<div><dt>净资产</dt><dd>{{ note.net_assets|assets_text }}</dd></div>{% endif %}
+    {% if note.position %}<div><dt>仓位</dt><dd>{{ note.position }}</dd></div>{% endif %}
+    {% if note.cash_flow %}<div><dt>出入金</dt><dd>{{ note.cash_flow }}</dd></div>{% endif %}
+  </dl>
+  {% if note.body %}<div class="body">{{ note.body }}</div>{% endif %}
+  {% if note.screenshot %}<details class="snapshot"><summary>查看原始报单截图</summary>
+    <img src="{{ note.screenshot }}" alt="原始报单截图" loading="lazy"></details>{% endif %}
+  <details class="provenance"><summary>来源：复利笔记 · #{{ note.id }}</summary>
+    首次观察 <time datetime="{{ note.first_seen_at }}">{{ note.first_seen_at|local_time }}</time>
+    {% if note.source_reference %} · {{ note.source_reference }}{% endif %}
+  </details>
+</article>
+{% endmacro %}

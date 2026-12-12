@@ -1,0 +1,151 @@
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from tidewatch import report_data, report_studio
+from tidewatch.render.publish import publish
+from tidewatch.store.db import Store
+
+
+@pytest.fixture
+def report_inputs(tmp_path, monkeypatch):
+    database = tmp_path / "data.db"
+    store = Store(database)
+    store.init_schema()
+    history = tmp_path / "history"
+    history.mkdir()
+    for day in ("2026-12-04", "2026-12-07"):
+        item = {"code": "000001", "ladder": 2, "name": "测试甲"}
+        payload = {"version": 1, "date": day, "observed_at": f"{day}T18:00:00+08:00",
+                   "phase": "close", "status": "ok", "source": "fixture",
+                   "pools": {"up": [item], "break": [], "down": []}}
+        (history / f"{day}.json").write_text(json.dumps(payload), encoding="utf-8")
+    for code, name, alias in (("11", "测试原始营业部甲", "社区甲"), ("22", "测试原始营业部乙", "社区乙")):
+        store.upsert_seat(operatedept_code=code, seat_name=name)
+    for stock, code, side, amount in (("000001", "11", "buy", 10_000_000), ("000001", "22", "sell", 5_000_000),
+                                      ("000002", "11", "buy", 1_000_000_000)):
+        store.upsert_lhb_record(trade_date="2026-12-07", stock_code=stock, operatedept_code=code,
+                                side=side, amount=amount, reason="测试口径", source_provider="fixture", input_hash="hash")
+    store.conn.commit()
+    store.close()
+    monkeypatch.setattr(report_data, "_load_seat_meta", lambda: {
+        "11": {"classification": "hot_money", "alias": "社区甲", "alias_source": "community"},
+        "22": {"classification": "hot_money", "alias": "社区乙", "alias_source": "community"},
+    })
+    monkeypatch.setattr(report_data, "_load_stock_name_map", lambda: {"000001": "<script>测试甲</script>"})
+    return database, history
+
+
+def test_heat_rank_is_independent_from_net_and_alias_is_attributed(report_inputs):
+    reports, raw = report_data.collect(*report_inputs, "2026-12-07")
+    heat, mood, theme, ladder, flow = reports
+    assert heat["rows"][0]["detail"] == "000001"
+    assert heat["rows"][0]["cells"] == ("2", "2", "+0.05")
+    assert flow["rows"][0]["label"] == "测试原始营业部甲"
+    assert flow["rows"][0]["detail"] == "社区别名 · 社区甲"
+    assert raw["seat_mapping"]["11"]["alias_source"] == "community"
+    assert raw["lhb"][0]["input_hash"] == "hash"
+    assert mood["rows"][-1]["cells"] == ("100.0%",)
+    assert ladder["rows"][0]["cells"] == ("1",)
+    assert theme["status"] == "missing"
+    html = report_studio._render_html(heat, "2026-12-07", "2026-12-07 23:00:00", 1080, "research", "test")
+    assert b"&lt;script&gt;" in html and b"<script>\xe6" not in html
+
+
+def test_missing_and_stale_data_are_never_filled(report_inputs):
+    db, history = report_inputs
+    path = history / "2026-12-07.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["observed_at"] = "2026-12-04T18:00:00+08:00"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with sqlite3.connect(db) as conn:
+        conn.execute("DELETE FROM lhb_record WHERE side='sell'")
+    reports, _ = report_data.collect(db, history, "2026-12-07")
+    assert reports[0]["rows"][0]["cells"][-1] == "—"
+    assert [r["status"] for r in reports[1:]] == ["missing"] * 4
+
+
+def test_dated_provider_names_are_kept_separate_from_seat_registry(report_inputs):
+    db, history = report_inputs
+    cache = db.parent / "raw"
+    cache.mkdir()
+    payload = {"url": "https://example.com/?reportName=RPT_BILLBOARD_DAILYDETAILSBUY"
+                      "&filter=%28TRADE_DATE%3D%272026-12-07%27%29",
+               "status": 200, "raw_hash": "raw",
+               "text": json.dumps({"result": {"data": [
+                   {"TRADE_DATE": "2026-12-07 00:00:00", "OPERATEDEPT_CODE": "11",
+                    "OPERATEDEPT_NAME": "当日披露营业部", "SECURITY_CODE": "000001",
+                    "SECURITY_NAME_ABBR": "当日证券名称"},
+                   {"TRADE_DATE": "2026-12-04", "OPERATEDEPT_CODE": "11",
+                    "OPERATEDEPT_NAME": "其他日期营业部"},
+               ]}}, ensure_ascii=False)}
+    (cache / "upstream.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    reports, inputs = report_data.collect(db, history, "2026-12-07")
+    assert reports[0]["rows"][0]["label"] == "当日证券名称"
+    assert reports[-1]["rows"][0]["label"] == "当日披露营业部"
+    assert inputs["lhb"][0]["registry_seat_name"] == "测试原始营业部甲"
+    assert inputs["lhb_responses"][0]["raw_hash"] == "raw"
+
+
+def test_static_publish_preserves_report_archive(tmp_path):
+    build, live = tmp_path / "build", tmp_path / "live"
+    build.mkdir()
+    (build / "index.html").write_text("new")
+    archive = live / "reports/2026-12-07/revision/sample.png"
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(b"archive")
+    assert publish(build, live, min_pages=1)[0]
+    assert archive.read_bytes() == b"archive"
+
+
+def test_failed_regeneration_preserves_last_archive(report_inputs, tmp_path):
+    db, history = report_inputs
+    echarts = tmp_path / "echarts.min.js"
+    echarts.write_text("fixture")
+    options = dict(database=db, history=history, output=tmp_path / "public", archive=tmp_path / "private", echarts=echarts)
+
+    def dummy(folder, variants):
+        for item in variants:
+            (folder / item["png"]).write_bytes(b"fixture")
+
+    old = report_studio.generate("2026-12-07", **options, capture=dummy)
+    assert len(old["variants"]) == 30
+
+    def fail(folder, variants):
+        raise RuntimeError("renderer down")
+
+    with pytest.raises(RuntimeError):
+        report_studio.generate("2026-12-07", **options, force=True, capture=fail)
+    assert report_studio._read(options["output"] / "2026-12-07/manifest.json")["revision"] == old["revision"]
+    assert report_studio._read(options["output"] / "jobs/2026-12-07.json")["status"] == "failed"
+    assert (options["archive"] / "2026-12-07" / old["revision"] / "inputs.json").is_file()
+
+
+def test_png_size_svg_and_layout(report_inputs, tmp_path):
+    pytest.importorskip("playwright.sync_api")
+    image = pytest.importorskip("PIL.Image")
+    vendor = Path("data/report-runtime/node_modules/echarts/dist/echarts.min.js")
+    if not vendor.is_file():
+        pytest.skip("ECharts runtime has not been installed")
+    output = tmp_path / "out"
+    version = report_studio._setup_assets(output, vendor)
+    report = report_data.collect(*report_inputs, "2026-12-07")[0][0]
+    # Exercise full TOP20 and long Chinese labels in the tightest layout.
+    report["rows"] *= 10
+    report["rows"][0]["detail"] = "很长的中文营业部名称" * 6
+    folder = output / "2026-12-07" / "sample"
+    folder.mkdir(parents=True)
+    variants = []
+    for height in report_studio.HEIGHTS:
+        stem = str(height)
+        item = {"height": height, "html": stem + ".html", "png": stem + ".png"}
+        (folder / item["html"]).write_bytes(report_studio._render_html(
+            report, "2026-12-07", "2026-12-07 23:00:00", height, "social", version))
+        variants.append(item)
+    report_studio.screenshot_batch(folder, variants)
+    for item in variants:
+        with image.open(folder / item["png"]) as png:
+            assert png.size == (1080, item["height"])
+            assert png.getpixel((0, 0)) != png.getpixel((65, 500))

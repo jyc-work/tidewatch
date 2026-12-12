@@ -3,6 +3,8 @@ site:
   name: 观潮
   tagline: A 股市场图谱
 nav:
+  regulatory: 异动监管
+  reports: 图报中心
   sectors: 板块图谱
   stocks: 个股
   people: 席位动向
@@ -17,6 +19,8 @@ eyebrow:
   radar: 资金 · 雷达
 ui:
   navigation: 主导航
+  theme_light: 切换浅色主题
+  theme_dark: 切换深色主题
   close_map: 关闭图谱
   no_matches: 没有匹配结果
   previous_page: 上一页
@@ -86,7 +90,8 @@ sectors:
     amount: 成交额
     stage: 强弱四段
     members: 成分股
-    nomembers: 成分股数据暂未接入（数据源受限，恢复后补充）。
+    nomembers: 该板块暂无经过核验的成分股名单。
+    member_reference: "东财 F10 参考名单 · {date} 采集 · {count} 只。东财与同花顺口径可能不同；名单未用于上方历史指标。"
 empty: 暂无数据
 stage:
   持续领涨: 持续领涨
@@ -171,13 +176,66 @@ radar:
   ladder_all: 全部板数
   ladder_unknown: 未标注
   title: 资金雷达
-  subtitle: 涨停 / 炸板 / 跌停 / 强势股池 · 来自公开行情快照
+  subtitle: 涨停 / 炸板 / 跌停 / 强势股池
+  ingested: 最近入库时间
+  published: 已发布复盘快照
+  watch:
+    title: 断板观察池
+    waiting: 正在读取收盘观察记录…
+    empty: 这一天没有可展示的断板观察记录。
+    missing: 暂无此日的断板观察记录。
+    gap: "收盘快照缺失：{dates}，部分断板与反包结果待核验。"
+    origin: 断板日 / 原高度
+    change: 断板涨跌 / 距 MA5
+    peers: 行业 / 同行业涨停
+    status: 状态
+    watch: 观察中
+    review: 复盘备查
+    unverified: 待核验
+    excluded: 已剔除
+    recovered: 已反包
+    expired: 窗口结束
+    touched: 触板后回落
+    core: 前日高位梯队
+    volume: "量比 {ratio}×"
+  history:
+    label: 交易日期
+    current: 最新
+    status: "{date} 收盘记录"
+    missing: 所选日期暂无收盘记录。
+    checked: "已独立核对 {eligible} 只候选股。"
+  live:
+    title: 自动刷新
+    waiting: 正在读取行情。
+    stale: 最新行情暂不可用。
+    error: 当前行情未通过校验。
+    intraday: 盘中 · {time}（北京时间）
+    close: 收盘 · {time}（北京时间）
+    pool: 查看数据池
+    empty: 当前数据池暂无记录。
+    checked: "已独立核对 {eligible}/{candidates} 只候选股。"
+    hit: 最新价等于跌停价
+    unverified: 当前缺少有效的独立跌停复核。
+  down_empty: 该交易日跌停池返回 0 条。
+  down_check: "收盘价独立复核 · {time} · {eligible} 只有效股票。"
+  down_match: 收于跌停价
   ladder: 连板梯队
   ladder_unit: 板
   up: 涨停池
   break: 炸板池
   down: 跌停池
   strong: 强势股池
+  intraday:
+    title: 盘中异动观察
+    coverage: "{sessions} 段采样，{observed} 只股票有可计算的窗口。"
+    time: 异动时间
+    window: 窗口（分钟）
+    rise: 窗口涨幅
+    amount: 成交额增量（万元）
+    close_pool: 收盘池归属
+    unclassified: 未见于收盘池
+    no_events: 采样窗口内未记录到满足涨速条件的事件。
+    insufficient: 有效连续快照不足，无法判断是否出现异动。
   col:
     name: 名称
     code: 代码
@@ -186,11 +244,15 @@ radar:
     turnover: 换手率
     ladder: 连板
     industry: 行业
+    first_seal: 首封
+    last_seal: 末封
+    seal_fund: 封单额（亿元）
+    break_times: 炸板次数
   scope_label: 覆盖范围
   scope_industry: 行业板块
   scope_concept: 概念板块
   scope_total: 共
-  note: 口径为涨停/炸板/跌停快照，非传统资金流；不构成投资建议
+  note: 涨停、炸板、跌停和强势股来自东财池快照。页面在发布后更新，不随盘中行情滚动。
 
 stocks:
   trend_note: 走势取最近 20 个交易日的收盘价。— 表示日线尚未入库。

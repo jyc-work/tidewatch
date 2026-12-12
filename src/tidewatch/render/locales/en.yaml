@@ -3,6 +3,8 @@ site:
   name: Tidewatch
   tagline: China A-Share Market Atlas
 nav:
+  regulatory: Regulatory Radar
+  reports: Report Studio
   sectors: Sectors
   stocks: Stocks
   people: Seats
@@ -17,6 +19,8 @@ eyebrow:
   radar: FLOW · RADAR
 ui:
   navigation: Main navigation
+  theme_light: Switch to light theme
+  theme_dark: Switch to dark theme
   close_map: Close map
   no_matches: No matching results
   previous_page: Previous
@@ -86,7 +90,8 @@ sectors:
     amount: Turnover
     stage: Stage
     members: Constituents
-    nomembers: Constituent data is not wired up yet (source temporarily unavailable).
+    nomembers: No verified constituent reference is available for this sector.
+    member_reference: "Eastmoney F10 reference list · collected {date} · {count} stocks. Source classifications can differ. This list is separate from the historical metrics above."
 empty: No data
 stage:
   持续领涨: Sustained Leadership
@@ -171,13 +176,66 @@ radar:
   ladder_all: All boards
   ladder_unknown: Unknown
   title: Flow Radar
-  subtitle: Limit-up / broken / limit-down / strong pools · from public snapshots
+  subtitle: Limit-up / broken / limit-down / strong pools
+  ingested: Latest import
+  published: Published review snapshot
+  watch:
+    title: Broken-Streak Watchlist
+    waiting: Loading post-close observations…
+    empty: No broken-streak observations for this date.
+    missing: No watchlist snapshot for this date.
+    gap: "Missing close snapshots: {dates}. Some breaks and recoveries are unverified."
+    origin: Break date / prior streak
+    change: Break return / vs MA5
+    peers: Industry / peers at limit
+    status: Status
+    watch: Watching
+    review: Review
+    unverified: Unverified
+    excluded: Excluded
+    recovered: Recovered
+    expired: Window expired
+    touched: Touched limit
+    core: Prior leading tier
+    volume: "Vol. ratio {ratio}×"
+  history:
+    label: Trading date
+    current: Latest
+    status: "{date} close"
+    missing: No closing records are available for this date.
+    checked: "Independent check: {eligible} candidates."
+  live:
+    title: Auto-refresh
+    waiting: Loading quotes.
+    stale: Latest quotes are unavailable.
+    error: Current quotes did not pass validation.
+    intraday: Intraday · {time} (Beijing)
+    close: Close · {time} (Beijing)
+    pool: Select a pool
+    empty: No records in this pool.
+    checked: "Independent check: {eligible}/{candidates} candidates."
+    hit: latest price equals the limit-down price
+    unverified: An independent limit-down check is unavailable.
+  down_empty: No results in this day's limit-down pool.
+  down_check: "Independent closing-price check · {time} · {eligible} eligible stocks."
+  down_match: closed at the limit-down price
   ladder: Limit-Up Ladder
   ladder_unit: boards
   up: Limit-Up Pool
   break: Broken Board Pool
   down: Limit-Down Pool
   strong: Strong Pool
+  intraday:
+    title: Intraday Moves
+    coverage: "{sessions} sampling sessions, {observed} stocks with usable windows."
+    time: Quote Time
+    window: Window (min)
+    rise: Window Return
+    amount: Turnover Increase (CNY 10,000)
+    close_pool: Closing Pool
+    unclassified: No closing pool record
+    no_events: No moves met the threshold during the sampled windows.
+    insufficient: Too few consecutive valid snapshots to assess intraday moves.
   col:
     name: Name
     code: Code
@@ -186,7 +244,11 @@ radar:
     turnover: Turnover Rate
     ladder: Boards
     industry: Industry
-  note: This is a limit-up/down snapshot, not classic money flow; not investment advice
+    first_seal: First Seal
+    last_seal: Last Seal
+    seal_fund: Seal Amount (100M)
+    break_times: Reopens
+  note: Eastmoney supplies the four pool snapshots. The page updates when a new build is published.
 
 stocks:
   trend_note: Trends use the last 20 daily closes. A dash indicates unavailable history.

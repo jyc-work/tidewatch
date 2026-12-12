@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% from "parts.html" import note_table, calendar, article %}
+{% block title %}{{ author.name }} · 关注实盘{% endblock %}
+{% block content %}
+<p class="meta"><a href="../../">关注实盘</a> / 博主页</p>
+<h1>{{ author.name }}</h1>
+<p class="meta">复利号 {{ author.id }} · {{ author.contests|length }} 个已归档比赛 · {{ author.notes|length }} 篇帖子</p>
+{% if author.post_total %}<p class="meta">来源列表 {{ author.post_total }} 篇 · 已捕获 {{ author.post_pages|length }} / {{ author.page_total }} 页</p>{% endif %}
+<nav class="follow-jumps" aria-label="博主视图"><a href="#feed">比赛</a><a href="#reports">全部帖子</a></nav>
+<section id="feed" aria-label="比赛">
+  {% if author.contests|length > 1 %}
+  <nav class="contest-links" aria-label="赛季">{% for contest in author.contests %}<a href="#{{ contest.anchor }}">{{ contest.name }}</a>{% endfor %}</nav>
+  {% endif %}
+  {% for contest in author.contests %}
+  <section class="panel" id="{{ contest.anchor }}">
+    <h2>{{ contest.name }}</h2>
+    <p class="meta">{% if contest.first %}已归档 {{ contest.first }}{% if contest.last != contest.first %} 至 {{ contest.last }}{% endif %} · {% endif %}{{ contest.notes|length }} 篇比赛帖子</p>
+    {% if contest.results %}<h3>比赛名次与成绩</h3>
+    <div class="scroll"><table><thead><tr><th>成绩日期</th><th class="numeric">组内名次</th><th class="numeric">累计收益</th><th class="numeric">净资产</th></tr></thead>
+    <tbody>{% for result in contest.results %}<tr><td>{{ result.trade_date }}</td>
+      <td class="numeric">{{ result.rank }}{% if result.group_count %} / {{ result.group_count }}{% endif %}</td>
+      <td class="numeric return-{{ result.total_return|return_tone }}">{{ result.total_return|return_text }}</td>
+      <td class="numeric">{{ result.net_assets|assets_text }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    {% if contest.notes %}<h3>比赛帖子</h3>{{ note_table(contest.notes) }}{% endif %}
+    {% if contest.rows %}<h3>收益日历</h3>{{ calendar(contest.rows) }}{% endif %}
+  </section>
+  {% else %}<p>暂无已归档比赛</p>{% endfor %}
+  {% if author.other_notes %}<section class="panel"><h2>赛季待核对的帖子</h2>{{ note_table(author.other_notes) }}</section>{% endif %}
+</section>
+<section id="reports">
+<h2>全部帖子</h2>
+{% for note in author.notes %}{{ article(note, "#feed") }}{% else %}<p>暂无已归档帖子</p>{% endfor %}
+</section>
+{% endblock %}

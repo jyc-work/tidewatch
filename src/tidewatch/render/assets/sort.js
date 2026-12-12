@@ -96,6 +96,7 @@
     select.addEventListener("change", function () { showPage(Number(select.value)); });
     sizeSelect.addEventListener("change", function () { showPage(1); });
     root.addEventListener("rows-filtered", function () { showPage(1); });
+    root.addEventListener("rows-refresh-view", render);
     root.addEventListener("reveal-row", function (event) {
       var index = matchingRows().findIndex(function (row) { return row.dataset.code === event.detail; });
       var target = Math.floor(index / Number(sizeSelect.value)) + 1;
@@ -153,6 +154,12 @@
       var shell = table.closest(".table-shell");
       initPagination(table, shell && shell.nextElementSibling, ":scope > tbody > tr");
       var currentHeader = headRow.querySelector("[aria-sort]");
+      table.addEventListener("rows-updated", function () {
+        if (currentHeader) {
+          sortTable(table, currentHeader.cellIndex, currentHeader.getAttribute("aria-sort") === "ascending");
+        }
+        table.dispatchEvent(new Event("rows-refresh-view"));
+      });
       Array.prototype.forEach.call(headRow.cells, function (th, i) {
         if (th.hasAttribute("data-nosort")) return;
         var button = document.createElement("button");

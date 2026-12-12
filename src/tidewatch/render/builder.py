@@ -24,7 +24,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 import yaml
 
 from ..store.db import Store
+from ..pipeline.members import SOURCE as MEMBER_SOURCE
 from .i18n import DEFAULT, SUPPORTED, I18n, locale_prefix
+from .intraday import read_intraday
 
 _HERE = Path(__file__).resolve().parent
 _TEMPLATES = _HERE / "templates"
@@ -50,7 +52,7 @@ def _minify_html(html: str) -> str:
     tmp = re.sub(r"<(script|style|pre|textarea)\b[^>]*>.*?</\1>", _stash, html,
                  flags=re.S | re.I)
     tmp = re.sub(r">\s+<", "><", tmp)
-    tmp = re.sub(r"\n\s*", "", tmp)
+    tmp = re.sub(r"\n\s*", " ", tmp)
     tmp = re.sub(r"\s{2,}", " ", tmp)
     for i, s in enumerate(saved):
         tmp = tmp.replace(f"\x00{i}\x00", s)
@@ -214,6 +216,9 @@ class SiteBuilder:
             self.tgb_archive_url = local_tgb_url.read_text(encoding="utf-8").strip()
         if not self.tgb_archive_url.startswith("https://"):
             self.tgb_archive_url = ""
+        self.follow_archive_url = os.environ.get("TIDEWATCH_FOLLOW_ARCHIVE_URL", "").strip()
+        if not self.follow_archive_url.startswith("https://"):
+            self.follow_archive_url = ""
         self.out = Path(out_dir)
         self.base_url = base_url.rstrip("/")
         # GitHub Pages 项目站点挂在 /<repo>/ 子路径下，需带上前缀
@@ -445,33 +450,42 @@ class SiteBuilder:
         key = ("dashboard_raw", trade_date)
         raw = self._cache.get(key)
         if raw is None:
+            dates = {
+                key: self._q(f"SELECT MAX(trade_date) AS day FROM {table} WHERE trade_date<=?",
+                             (trade_date,))[0]["day"]
+                for key, table in {
+                    "sectors": "sector_daily", "radar": "limit_up",
+                    "seats": "lhb_record", "stocks": "stock_daily",
+                }.items()
+            }
             raw = {
+                "dates": dates,
                 "stage": self._q(
                     "SELECT stage, COUNT(*) n FROM sector_daily WHERE trade_date=? "
-                    "GROUP BY stage", (trade_date,)),
+                    "GROUP BY stage", (dates["sectors"],)),
                 "pools": self._q(
                     "SELECT pool_type, COUNT(*) n FROM limit_up WHERE trade_date=? "
-                    "GROUP BY pool_type", (trade_date,)),
+                    "GROUP BY pool_type", (dates["radar"],)),
                 "ladder": self._q(
                     "SELECT ladder, COUNT(*) n FROM limit_up WHERE trade_date=? "
                     "AND pool_type='up' GROUP BY ladder ORDER BY ladder DESC LIMIT 6",
-                    (trade_date,)),
+                    (dates["radar"],)),
                 "sectors": self._q(
                     "SELECT sd.sector_code, s.name, sd.amount, sd.ret_1d "
                     "FROM sector_daily sd JOIN sector s USING(sector_code) "
                     "WHERE sd.trade_date=? ORDER BY COALESCE(sd.amount,0) DESC LIMIT 8",
-                    (trade_date,)),
+                    (dates["sectors"],)),
                 "seats": self._q(
                     "SELECT r.operatedept_code, s.seat_name, "
                     "SUM(CASE WHEN r.side='buy' THEN r.amount ELSE 0 END) buy "
                     "FROM lhb_record r LEFT JOIN seat s USING(operatedept_code) "
                     "WHERE r.trade_date=? AND COALESCE(s.seat_name,'') NOT IN ('自然人') "
                     "GROUP BY r.operatedept_code ORDER BY buy DESC LIMIT 8",
-                    (trade_date,)),
+                    (dates["seats"],)),
                 "stocks": self._q(
                     "SELECT stock_code, name, amount, pct_chg FROM stock_daily "
                     "WHERE trade_date=? ORDER BY COALESCE(amount,0) DESC LIMIT 8",
-                    (trade_date,)),
+                    (dates["stocks"],)),
             }
             self._cache[key] = raw
 
@@ -536,7 +550,7 @@ class SiteBuilder:
         ]
         return {"metrics": metrics, "stages": stages, "pools": pools,
                 "ladder": ladder, "sectors": sectors, "seats": seats,
-                "stocks": stocks}
+                "stocks": stocks, "dates": raw["dates"]}
 
     # ---------------- URL / i18n ----------------
     def _url(self, locale: str, path: str) -> str:
@@ -760,7 +774,8 @@ class SiteBuilder:
     def _radar_data(self, trade_date: str) -> tuple[dict, list[dict]]:
         """返回 (按池分组的股票, 连板梯队分布)。"""
         rows = self._q(
-            "SELECT stock_code, pool_type, ladder, amount, name, pct_chg, turnover, industry "
+            "SELECT stock_code, pool_type, ladder, amount, name, pct_chg, turnover, industry, "
+            "first_seal, last_seal, seal_fund, break_times "
             "FROM limit_up WHERE trade_date=? ORDER BY COALESCE(amount, 0) DESC",
             (trade_date,),
         )
@@ -776,6 +791,10 @@ class SiteBuilder:
                 "turnover_text": f"{(r['turnover'] or 0):.2f}%",
                 "ladder": r["ladder"],
                 "industry": r["industry"] or "",
+                "first_seal": r["first_seal"],
+                "last_seal": r["last_seal"],
+                "seal_fund": f"{r['seal_fund'] / 1e8:.2f}" if r["seal_fund"] is not None else None,
+                "break_times": r["break_times"],
             })
         ladder = [
             {"ladder": r["ladder"], "n": r["n"]}
@@ -820,11 +839,25 @@ class SiteBuilder:
             "sectors.html": ("sort.js", "filter.js", "map.js"),
             "stocks.html": ("sort.js", "filter.js"),
             "people.html": ("sort.js", "filter.js"),
-            "radar.html": ("sort.js", "filter.js"),
+            "radar.html": ("sort.js", "filter.js", "radar_live.js"),
+            "sector.html": ("sort.js",) if ctx.get("members") else (),
             "person.html": ("sort.js",),
         }
         html = self.env.get_template(template).render(
             **ctx, scripts=scripts.get(template, ()))
+        from .site_chrome import adapt, hub
+        english = ctx["lang"] == "en"
+        relative = out_path.relative_to(self.out).parts
+        path = "/" + "/".join(relative[1:] if english else relative)
+        path = path.removesuffix("index.html")
+        if template == "index.html":
+            for route in ("/research/", "/workbench/", "/follow/", "/taoguba/"):
+                target = out_path.parent / route.strip("/") / "index.html"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(_minify_html(hub(html, route, self.base_path, english,
+                                                   self.tgb_archive_url,
+                                                   follow=self.follow_archive_url)), encoding="utf-8")
+        html = adapt(html, path, self.base_path, english=english, tgb=self.tgb_archive_url)
         out_path.write_text(_minify_html(html), encoding="utf-8")
 
     # ---------------- 构建 ----------------
@@ -835,7 +868,7 @@ class SiteBuilder:
         (self.out / "assets").mkdir(parents=True, exist_ok=True)
         self.asset_urls.clear()
         for asset in sorted(_ASSETS.glob("*")):
-            if not asset.is_file():
+            if not asset.is_file() or ".sync-conflict-" in asset.name:
                 continue
             content = asset.read_bytes()
             digest = hashlib.sha256(content).hexdigest()[:16]
@@ -850,12 +883,13 @@ class SiteBuilder:
         (self.out / "index.html").exists() or None
 
         pages = 0
+        intraday = read_intraday(os.environ.get("TIDEWATCH_INTRADAY_DIR", ""), trade_date)
         for loc in locales:
-            pages += self._build_locale(loc, I18n(loc), trade_date, locales)
+            pages += self._build_locale(loc, I18n(loc), trade_date, locales, intraday)
         return {"pages": pages, "out": str(self.out)}
 
     def _build_locale(self, locale: str, i18n: I18n, trade_date: str,
-                      locales: tuple[str, ...]) -> int:
+                      locales: tuple[str, ...], intraday: dict | None) -> int:
         base = self.out / (locale_prefix(locale).lstrip("/") or "")
         rows = self._rows(trade_date, i18n)
         n = 0
@@ -866,7 +900,7 @@ class SiteBuilder:
                          trade_date=trade_date, locales=locales, current="")
         ictx["dash"] = self._dashboard(trade_date, i18n)
         self._render("index.html", base / "index.html", ictx)
-        n += 1
+        n += 5
 
         # 列表页
         ctx = self._ctx(locale, i18n, title=i18n.t("sectors.title"),
@@ -895,6 +929,16 @@ class SiteBuilder:
                              locales=locales, current="sectors")
             s["kline"] = self._kline_svg(f"sector:{s['code']}", trade_date)
             dctx["s"] = s
+            member_snapshot = self._q(
+                "SELECT snapshot_id,trade_date FROM sector_member_snapshot WHERE sector_code=? "
+                "AND source_provider=? ORDER BY trade_date DESC LIMIT 1", (s["code"], MEMBER_SOURCE),
+            )
+            if member_snapshot:
+                dctx["member_date"] = member_snapshot[0]["trade_date"]
+                dctx["members"] = self._q(
+                    "SELECT stock_code,stock_name FROM sector_member WHERE snapshot_id=? "
+                    "ORDER BY stock_code", (member_snapshot[0]["snapshot_id"],),
+                )
             self._render("sector.html", base / "sectors" / s["code"] / "index.html", dctx)
             n += 1
 
@@ -924,6 +968,45 @@ class SiteBuilder:
                          trade_date=trade_date, locales=locales, current="radar")
         rctx["pools"] = pools
         rctx["ladder"] = ladder
+        rctx["radar_live_url"] = f"{self.base_path}/radar/live.json"
+        radar_run = self._q(
+            "SELECT finished_at FROM run_ledger WHERE task='radar' AND trade_date=? "
+            "AND status='success' AND schema_version IN ('em-pool-v2','em-pool-v3') "
+            "ORDER BY finished_at DESC LIMIT 1", (trade_date,),
+        )
+        rctx["radar_received_at"] = (
+            radar_run[0]["finished_at"][:19].replace("T", " ")
+            if radar_run and radar_run[0]["finished_at"] else ""
+        )
+        down_checks = self._q(
+            "SELECT observed_at,eligible,hits_json FROM radar_limit_down_check WHERE trade_date=?",
+            (trade_date,),
+        )
+        if down_checks:
+            rctx["down_check"] = {"observed_at": down_checks[0]["observed_at"],
+                                  "eligible": down_checks[0]["eligible"],
+                                  "hits": json.loads(down_checks[0]["hits_json"])}
+        rctx["seal_details"] = {
+            pool for pool in ("up", "break")
+            if any(row[field] is not None for row in pools[pool]
+                   for field in ("first_seal", "last_seal", "seal_fund", "break_times"))
+        }
+        if intraday:
+            names = self._all_stock_names(trade_date)
+            detail_codes = {stock["code"] for stock in self._stock_detail_rows(trade_date)}
+            status = {}
+            for pool in ("up", "break", "down", "strong"):
+                for stock in pools[pool]:
+                    status.setdefault(stock["code"], pool)
+            rctx["intraday"] = {
+                **intraday,
+                "events": [
+                    {**event, "name": names.get(event["code"]) or event["code"],
+                     "has_page": event["code"] in detail_codes,
+                     "close_pool": status.get(event["code"])}
+                    for event in intraday["events"]
+                ],
+            }
         self._render("radar.html", base / "radar" / "index.html", rctx)
         n += 1
 

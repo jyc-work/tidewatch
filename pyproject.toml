@@ -9,6 +9,9 @@ dependencies = [
   "jinja2>=3.1",
 ]
 
+[project.optional-dependencies]
+reports = ["playwright==1.60.0"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -17,7 +20,15 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tidewatch = ["holidays_cn.json", "assets/*"]
+tidewatch = ["holidays_cn.json", "assets/*", "report_assets/*", "research_assets/*", "regulatory_assets/*", "follow_assets/*", "render/assets/style.css", "render/assets/theme.js", "render/assets/site-ia.*"]
 
 [project.scripts]
 tidewatch = "tidewatch.cli:main"
+tidewatch-reports = "tidewatch.report_studio:main"
+tidewatch-research = "tidewatch.research_lab:main"
+tidewatch-regulatory = "tidewatch.regulatory_radar:main"
+tidewatch-follow = "tidewatch.follow_archive:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = ["--ignore-glob=*.sync-conflict-*.py"]

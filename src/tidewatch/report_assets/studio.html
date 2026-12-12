@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图报中心 · 观潮</title><link rel="stylesheet" href="assets/__ASSET_VERSION__/studio.css">
+<script defer src="assets/__ASSET_VERSION__/studio.js"></script></head>
+<body>
+<header><a href="../">观潮</a><a href="../radar/">资金雷达</a></header>
+<main>
+  <h1>图报中心 <span>Report Studio</span></h1>
+  <form aria-label="图报筛选">
+    <label>交易日期 <select id="day" disabled></select></label>
+    <label>模板 <select id="template" disabled></select></label>
+    <label>风格 <select id="theme"><option value="research">金融研究</option><option value="social">自媒体传播</option></select></label>
+    <label>尺寸 <select id="height"><option value="1920">1080 × 1920</option><option value="1440">1080 × 1440</option><option value="1080">1080 × 1080</option></select></label>
+  </form>
+  <p id="state" role="status">正在读取归档…</p>
+  <p id="job" role="status" hidden></p>
+  <div id="links" hidden><a id="preview-link" target="_blank" rel="noopener">打开网页预览</a><a id="download" download>下载高清 PNG</a></div>
+  <iframe id="preview" title="图报预览" hidden loading="lazy" sandbox="allow-scripts"></iframe>
+  <details id="jobs" hidden><summary>生成记录</summary><ul></ul></details>
+</main>
+</body></html>

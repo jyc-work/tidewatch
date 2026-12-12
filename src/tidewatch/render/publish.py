@@ -43,6 +43,12 @@ def publish(out_new: Path, out_final: Path, *, min_pages: int = 6) -> tuple[bool
         if not p.is_file() or p.relative_to(out_final) in files:
             continue
         rel = p.relative_to(out_final)
+        if rel.parts[0] in ("reports", "regulatory"):
+            continue
+        if rel.parent == Path("radar") and (rel.name == "live.json" or rel.name.startswith(".live.json")):
+            continue
+        if rel.parts[:2] in (("radar", "history"), ("radar", "watch")):
+            continue
         if rel.parts[0] == "assets" and re.search(r"\.[0-9a-f]{16}\.(css|js)$", p.name):
             continue
         p.unlink()

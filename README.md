@@ -58,6 +58,17 @@ tests/fixtures/          # 离线样本
 
 NAS 的 `config/tgb_archive_url.local` 可存放 Tailscale 上的淘股吧档案 HTTPS 地址，也可在构建时设定 `TIDEWATCH_TGB_ARCHIVE_URL`。设置后导航会显示档案入口。
 
+复利笔记「关注实盘」位于「研究」，支持把已核对的报单和日历离线导入私有档案。可通过 `TIDEWATCH_FOLLOW_ARCHIVE_URL` 设置私有档案地址。操作见 [关注实盘](docs/follow-archive.md)。
+
+需要在资金雷达展示盘中异动时，在构建环境设置 `TIDEWATCH_INTRADAY_DIR`，指向 `daily-review/intraday.py` 的事件输出目录（采集默认写入该项目的 `tmp/intraday`）。构建只读目标交易日的腾讯沪深观察记录，和观潮同日的收盘池对照。未设置目录或目标日没有记录时，页面不显示该区块。允许通过此目录进入静态发布的事件应仅包含可公开的观察名单。
+
+涨停和炸板复盘字段沿用观潮现有的东财池接口与收盘任务。新版采集会保存首封、末封、封单额和炸板次数。旧快照在有同日缓存时可通过现有 `run --stage radar --date YYYY-MM-DD --force --use-cache` 补采；`--use-cache` 优先使用缓存，缺缓存时仍走原接口。
+
+资金雷达的池列表可以分页。页面顶部区分交易日和入库时间。若存在同日独立跌停复核，结果会另行显示。
+银行和半导体支持东财 F10 成分股参考名单。用现有环境执行 `run --stage members` 后构建页面可刷新两份名单；该命令获取当前参考名单，不接受历史日期。
+
+NAS 可通过现有用户 cron 运行 `PYTHONPATH=src python3 -m tidewatch.radar_live`。采集在交易时段更新 `dist/radar/live.json`，静态页面每 30 秒读取。部署脚本应串行运行此任务；页面会隐藏不完整或过期的盘中结果。跌停复核只对新浪沪深跌幅榜候选与腾讯行情做核对。收盘后可用 `--close-now` 手动核对当日数据。
+
 **限速是硬要求，不是优化**（DESIGN §4.7）：东财对高频请求会临时封 IP。
 `http.py` 已实现按域名串行限速（默认 1s + 抖动）、指数退避、多域名轮换。
 开发期请优先用 `--use-cache`，不要反复打数据源。

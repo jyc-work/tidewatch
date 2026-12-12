@@ -1,0 +1,66 @@
+{% from "table_scroll.html" import scroll_table, pagination %}
+<section class="card" id="radar-live" data-live-url="{{ radar_live_url }}"
+         data-history-label="{{ t['radar.history.label'] }}" data-history-status="{{ t['radar.history.status'] }}"
+         data-history-missing="{{ t['radar.history.missing'] }}" data-history-checked="{{ t['radar.history.checked'] }}"
+         data-current="{{ t['radar.history.current'] }}" data-all="{{ t['radar.ladder_all'] }}"
+         data-board-unit="{{ t['radar.ladder_unit'] }}"
+         data-waiting="{{ t['radar.live.waiting'] }}" data-error="{{ t['radar.live.error'] }}"
+         data-stale="{{ t['radar.live.stale'] }}" data-intraday="{{ t['radar.live.intraday'] }}"
+         data-close="{{ t['radar.live.close'] }}" data-unverified="{{ t['radar.live.unverified'] }}"
+         data-checked="{{ t['radar.live.checked'] }}" data-match="{{ t['radar.live.hit'] }}"
+         data-provider-empty="{{ t['radar.live.empty'] }}">
+  <div class="radar-datebar">
+    <details data-radar-date><summary>{{ t["radar.history.label"] }} <strong data-radar-current>{{ t["radar.history.current"] }}</strong></summary>
+      <div class="radar-date-options" data-radar-dates></div>
+    </details>
+  </div>
+  <p class="subtitle" data-live-status role="status">{{ t["radar.live.waiting"] }}</p>
+  <div data-live-content hidden>
+    <section class="radar-live-ladder" data-live-ladder hidden>
+      <h2>{{ t["radar.ladder"] }}</h2>
+      <div class="ladder-strip" data-live-boards></div>
+    </section>
+    <details class="radar-watch" data-break-watch
+             {% for key in ("waiting", "empty", "missing", "gap", "watch", "review", "unverified", "excluded", "recovered", "expired", "touched", "core", "volume") %}
+             data-watch-{{ key }}="{{ t['radar.watch.' + key] }}"{% endfor %}>
+      <summary>{{ t["radar.watch.title"] }} <span data-watch-summary></span></summary>
+      <p class="subtitle" data-watch-note role="status"></p>
+      <div data-watch-results hidden>
+        {% call scroll_table(t["radar.watch.title"]) %}
+        <table class="data t-watch">
+          <thead><tr>
+            <th data-nosort>{{ t["radar.col.name"] }}</th><th data-nosort>{{ t["radar.watch.origin"] }}</th>
+            <th data-nosort>{{ t["radar.watch.change"] }}</th><th data-nosort>{{ t["radar.watch.peers"] }}</th>
+            <th data-nosort>{{ t["radar.watch.status"] }}</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        {% endcall %}
+        {{ pagination(t, t["radar.watch.title"]) }}
+      </div>
+    </details>
+    <div class="live-pools" role="group" aria-label="{{ t['radar.live.pool'] }}">
+      {% for key in ("up", "break", "down", "strong") %}
+      <button type="button" data-live-pool="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+        <span>{{ t["radar." + key] }}</span><span data-live-count>—</span>
+      </button>
+      {% endfor %}
+    </div>
+    <p class="subtitle" data-live-empty hidden></p>
+    <p class="subtitle" data-live-check hidden></p>
+    {% call scroll_table(t["radar.live.pool"], t["table.swipe"]) %}
+    <table class="data t-live">
+      <thead><tr>
+        <th>{{ t["radar.col.name"] }}</th><th>{{ t["radar.col.code"] }}</th>
+        <th>{{ t["radar.col.pct"] }}</th><th>{{ t["radar.col.amount"] }}</th>
+        <th>{{ t["radar.col.first_seal"] }}</th><th>{{ t["radar.col.last_seal"] }}</th>
+        <th>{{ t["radar.col.seal_fund"] }}</th><th>{{ t["radar.col.ladder"] }}</th>
+        <th>{{ t["radar.col.break_times"] }}</th>
+        <th>{{ t["radar.col.turnover"] }}</th><th>{{ t["radar.col.industry"] }}</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    {% endcall %}
+    {{ pagination(t, t["radar.live.pool"]) }}
+  </div>
+</section>

@@ -64,9 +64,11 @@ class PoolStock:
     turnover: float         # 换手率 %
     float_mcap: float       # 流通市值
     ladder: int             # 连板数（涨停池 lbc；其余 0）
-    seal_fund: float        # 封单资金（fund）
-    break_times: int        # 炸板次数（zbc）
+    seal_fund: float | None # 封单资金，元（fund）
+    break_times: int | None # 炸板次数（zbc）
     industry: str           # 所属行业（hybk）
+    first_seal: str | None = None
+    last_seal: str | None = None
 
 
 @dataclass
@@ -103,6 +105,16 @@ def _i(v, default: int = 0) -> int:
         return int(v)
     except (TypeError, ValueError):
         return default
+
+
+def _pool_time(value) -> str | None:
+    time = str(value).zfill(6)
+    if len(time) != 6 or not time.isascii() or not time.isdecimal():
+        return None
+    hour, minute, second = int(time[:2]), int(time[2:4]), int(time[4:])
+    if hour > 23 or minute > 59 or second > 59 or time == "000000":
+        return None
+    return f"{hour:02d}:{minute:02d}:{second:02d}"
 
 
 # 全市场股票（沪深主板 + 创业板 + 科创板 + 北交所）
@@ -196,26 +208,45 @@ class EastmoneySource:
         return out
 
     # ---------------- 涨跌停池 ----------------
-    def limit_pool(self, trade_date: str, pool_type: str = "up") -> list[PoolStock]:
+    def limit_pool(self, trade_date: str, pool_type: str = "up", *, page_size: int = 100) -> list[PoolStock]:
         """抓某个池（up/break/down/strong）当日全部标的。"""
         if pool_type not in _POOL_ENDPOINT:
             raise ValueError(f"unknown pool_type: {pool_type}")
         endpoint, sort = _POOL_ENDPOINT[pool_type]
         d = trade_date.replace("-", "")
         out: list[PoolStock] = []
+        seen: set[str] = set()
+        total = None
         page = 0
         while True:
             params = {
                 "ut": _POOL_UT, "dpt": "wz.ztzt", "Pageindex": page,
-                "pagesize": 100, "sort": sort, "date": d,
+                "pagesize": page_size, "sort": sort, "date": d,
             }
             f = self.http.get_with_fallback(_POOL_HOSTS, f"/{endpoint}", params=params)
             self.last_host = f.host
-            data = (f.json() or {}).get("data") or {}
-            pool = data.get("pool") or []
+            payload = f.json()
+            if f.status != 200 or not isinstance(payload, dict) or payload.get("rc") != 0:
+                raise ValueError(f"{pool_type}: upstream pool request failed")
+            data = payload.get("data")
+            if not isinstance(data, dict):
+                raise ValueError(f"{pool_type}: upstream pool data unavailable")
+            if str(data.get("qdate")) != d:
+                raise ValueError(f"{pool_type}: requested {d}, source returned {data.get('qdate')}")
+            page_total = _i(data.get("tc"), -1)
+            if page_total < 0 or (total is not None and total != page_total):
+                raise ValueError(f"{pool_type}: inconsistent pool total on page {page}")
+            total = page_total
+            pool = data.get("pool")
+            if not isinstance(pool, list) or len(pool) != min(page_size, max(0, total - page * page_size)):
+                raise ValueError(f"{pool_type}: incomplete pool page {page}")
             for r in pool:
+                code = str(r.get("c") or "")
+                if not code or code in seen:
+                    raise ValueError(f"{pool_type}: missing or duplicate code on page {page}")
+                seen.add(code)
                 out.append(PoolStock(
-                    stock_code=str(r.get("c") or ""),
+                    stock_code=code,
                     name=str(r.get("n") or ""),
                     pool_type=pool_type,
                     price=_f(r.get("p")) / 100.0,       # 分 -> 元
@@ -224,12 +255,13 @@ class EastmoneySource:
                     turnover=_f(r.get("hs")),
                     float_mcap=_f(r.get("ltsz")),
                     ladder=_i(r.get("lbc")),
-                    seal_fund=_f(r.get("fund")),
-                    break_times=_i(r.get("zbc")),
+                    seal_fund=_num_or_none(r.get("fund")),
+                    break_times=(count if (count := _i(r.get("zbc"), -1)) >= 0 else None),
                     industry=str(r.get("hybk") or ""),
+                    first_seal=_pool_time(r.get("fbt")),
+                    last_seal=_pool_time(r.get("lbt")),
                 ))
-            total = _i(data.get("tc"))
-            if not pool or (page + 1) * 100 >= total:
+            if len(out) == total:
                 break
             page += 1
         return out

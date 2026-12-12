@@ -1,0 +1,67 @@
+# 关注实盘 · 复利笔记
+
+「研究」默认打开「关注实盘」`/follow/`，同栏可切换到「淘股吧档案」`/taoguba/`。点击博主进入独立页面，可查看已归档赛季、比赛帖子和收益日历。已关联报单的日期直接显示，其他日期收在「仅有收益数据」下。日历中的报单链接按作者、交易日和笔记标识核对。
+
+## 本机运行
+
+将目录切到观潮仓库并安装项目后执行：
+
+```text
+tidewatch-follow import data/follow_archive/input/reviewed.json
+tidewatch-follow build
+tidewatch-follow serve
+```
+
+也可在设置 `PYTHONPATH=src` 后使用 `python -m tidewatch.follow_archive`。默认档案地址是 `http://127.0.0.1:8715/`。数据库保存在 `data/follow_archive/archive.sqlite3`，供浏览器访问的档案目录是 `data/follow_archive/site`。
+
+预览完整导航时，先在单独目录构建观潮主站，再运行 `tidewatch-follow build` 和 `tidewatch-follow serve --port 8716 --tidewatch-dist <主站构建目录>`。如已有淘股吧静态档案，可加 `--taoguba-site <淘股吧的 site 目录>`，在同一站点查看两份档案。独立档案可用 `build --research-url <研究页地址>` 添加返回链接。
+
+正式部署可通过 `TIDEWATCH_FOLLOW_ARCHIVE_URL` 给模块配置私有 HTTPS 档案的链接，再按原有流程构建主站。主站构建只生成模块入口，档案页面目录应由有访问控制的站点提供。
+
+## 导入抓包
+
+正常打开「关注」并进入其中一篇报单，再点作者头像、加载收益日历、打开需要归档的日期。Fiddler 工具栏的 **Save** 可保存 SAZ。使用下列命令直接导入已验证的复利笔记字段结构。也可传入带响应正文的 HAR。
+
+```text
+tidewatch-follow import-fulibiji data/follow_archive/input/capture.saz --observed-at 2026-12-12T14:00:00+08:00
+tidewatch-follow build
+```
+
+导入用关注流中的笔记关联确认博主，再保存同批抓包里的报单详情和收益日历。净资产、仓位、收益和出入金取自报单摘要响应。日历链接取自来源的 `notebookId`，只有本地存在对应作者和日期的报单时才显示。SAZ 中如果包含对应报单的第一张 PNG 或 JPEG 响应，私有档案会一并显示。示例时间应替换成实际采样时间。
+
+### 手动映射
+
+在 Fiddler Classic 选中自己有权限查看的相关会话，导出带响应正文的 HAR 1.2。原始抓包放在本机忽略目录中。下列命令只读文件，不请求小程序服务器：
+
+```text
+tidewatch-follow inspect-har data/follow_archive/input/capture.har
+tidewatch-follow import-har data/follow_archive/input/capture.har data/follow_archive/input/mapping.json
+tidewatch-follow build
+```
+
+`inspect-har` 显示候选会话的索引、已确认的接口路径和 JSON 字段类型。SAZ 使用 `inspect-saz` 和 `import-saz`。映射使用从响应 `data` 开始的 JSON Pointer。每条规则指定 `entry`、`endpoint`、`kind`、可选的 `rows` 和 `fields`。列表由 `rows` 定位，`fields` 中的指针相对于单行。固定值可用 `{"literal":"已人工核对的值"}`。以下字段路径仅演示映射语法，实际路径以本机抓包的结构为准。
+
+```json
+{
+  "observed_at": "2026-12-12T14:00:00+08:00",
+  "records": [
+    {
+      "entry": 7,
+      "endpoint": "/wechat/user/getUserProfile",
+      "kind": "authors",
+      "fields": {"id": "/authorId", "name": "/displayName"}
+    }
+  ]
+}
+```
+
+也可以直接导入人工核对后的批次。批次根包含 `version: 1`、`source: "fulibiji"`、带时区的 `observed_at`，以及如下数组。除版本和数组外，记录字段使用字符串。
+
+| 数组 | 必填字段 | 可选字段 |
+|---|---|---|
+| `authors` | `id`、`name` | |
+| `notes` | `id`、`author_id`、带时区的 `published_at`、`title` | `trade_date`、`contest_id`、`body`、`daily_return`、`net_assets`、`position`、`cash_flow`、`screenshot`、`source_reference` |
+| `calendar` | `author_id`、`contest_id`、`trade_date`、`daily_return` | `contest_name`、`note_id`、`source_note_id`、`source_reference` |
+| `coverage` | `author_id`、`trade_date`、`status` | |
+
+`screenshot` 支持人工核对过的 PNG 或 JPEG data URL，最大 5 MiB。日期覆盖状态支持 `observed`、`not_published`、`failed` 和 `unavailable`。每批每种自然键最多一条。导入保存允许字段的历史修订，旧批次不能覆盖较新的状态。原始 HAR 留在输入目录，构建只输出渲染好的 HTML。

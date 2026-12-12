@@ -1,0 +1,188 @@
+import base64
+import json
+import re
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+
+from tidewatch.follow_archive import _in_main_shell, build, ingest, main
+from tidewatch.follow_capture import inventory, prepare
+from tidewatch.render.site_chrome import adapt, hub
+
+
+def batch():
+    authors = [{"id": "a", "name": "示例甲"}, {"id": "b", "name": "示例乙"}]
+    notes = []
+    calendar = []
+    for author in authors:
+        for day in ("2026-12-09", "2026-12-10", "2026-12-11"):
+            key = author["id"] + day
+            notes.append({
+                "id": key, "author_id": author["id"], "trade_date": day,
+                "published_at": day + "T16:00:00+08:00",
+                "title": key, "body": "<script>do not execute</script>",
+                "daily_return": "-0.67%", "Cookie": "excluded-secret",
+            })
+            calendar.append({
+                "author_id": author["id"], "contest_id": "sample",
+                "trade_date": day, "daily_return": "-0.67%", "note_id": key,
+            })
+    return {"version": 1, "source": "fulibiji", "observed_at": "2026-12-12T09:00:00+08:00",
+            "authors": authors, "notes": notes, "calendar": calendar}
+
+
+class FollowArchiveTest(unittest.TestCase):
+    def test_chain_and_escaping(self):
+        with tempfile.TemporaryDirectory() as root:
+            db, site = Path(root) / "data.sqlite3", Path(root) / "site"
+            ingest(db, batch())
+            ingest(db, batch())
+            html = build(db, site).read_text(encoding="utf-8")
+            self.assertEqual(len(re.findall(r'<article id="note-', html)), 6)
+            for anchor in re.findall(r'<article id="(note-[a-f0-9]+)"', html):
+                self.assertEqual(html.count(f'href="#{anchor}"'), 2)
+            self.assertIn("&lt;script&gt;", html)
+            self.assertNotIn("excluded-secret", html)
+            with closing(sqlite3.connect(db)) as conn:
+                self.assertEqual(conn.execute("SELECT count(*) FROM revisions").fetchone()[0], 14)
+
+    def test_revision_and_atomic_rejection(self):
+        with tempfile.TemporaryDirectory() as root:
+            db, site = Path(root) / "data.sqlite3", Path(root) / "site"
+            ingest(db, batch())
+            newer = batch()
+            newer["observed_at"] = "2026-12-13T09:00:00+08:00"
+            newer["notes"][0]["title"] = "修订版报单"
+            ingest(db, newer)
+            ingest(db, batch())
+            html = build(db, site).read_text(encoding="utf-8")
+            self.assertIn("修订版报单", html)
+            newer["observed_at"] = "2026-12-14T09:00:00+08:00"
+            newer["calendar"][0]["note_id"] = newer["notes"][3]["id"]
+            with self.assertRaisesRegex(ValueError, "author and trade date"):
+                ingest(db, newer)
+            self.assertEqual(build(db, site).read_text(encoding="utf-8"), html)
+
+    def test_calendar_source_id_resolves_after_later_note_import(self):
+        with tempfile.TemporaryDirectory() as root:
+            db, site = Path(root) / "data.sqlite3", Path(root) / "site"
+            original = batch()
+            later_note = original["notes"].pop(0)
+            point = original["calendar"][0]
+            point["source_note_id"] = point.pop("note_id")
+            ingest(db, original)
+            self.assertIn("仅有收益数据", build(db, site).read_text(encoding="utf-8"))
+            ingest(db, {"source": "fulibiji", "version": 1,
+                        "observed_at": "2026-12-13T09:00:00+08:00", "notes": [later_note]})
+            self.assertNotIn("仅有收益数据", build(db, site).read_text(encoding="utf-8"))
+
+    def test_follow_is_a_research_module_with_optional_private_archive(self):
+        shell = '<html><head></head><header class="site"><nav class="main site-nav"></nav></header></html>'
+        target = "https://archive.example.test/follow/"
+        self.assertNotIn("关注实盘", adapt(shell, "/people/"))
+        self.assertIn('<a href="/follow/">关注实盘</a>', adapt(shell, "/research/"))
+        self.assertIn('href="/follow/" class="active" aria-current="page"', hub(shell, "/follow/", "", False, ""))
+        self.assertIn('<a href="/taoguba/">淘股吧档案</a>', hub(shell, "/follow/", "", False, ""))
+        self.assertIn('href="/taoguba/" class="active" aria-current="page"',
+                      hub(shell, "/taoguba/", "", False, ""))
+        self.assertIn('content="0;url=/follow/"', hub(shell, "/research/", "", False, ""))
+        self.assertIn(f'<a href="{target}">打开私有档案</a>',
+                      hub(shell, "/follow/", "", False, "", follow=target))
+        with tempfile.TemporaryDirectory() as root:
+            db, site = Path(root) / "data.sqlite3", Path(root) / "site"
+            ingest(db, batch())
+            public_shell = hub(shell, "/follow/", "", False, "", follow=target)
+            self.assertNotIn("示例甲", public_shell)
+            integrated = _in_main_shell(public_shell, build(db, site).read_text(encoding="utf-8"))
+            self.assertIn('<main class="follow-archive">', integrated)
+            self.assertIn("示例甲", integrated)
+            self.assertNotIn("打开私有档案", integrated)
+            self.assertNotIn("color-scheme:light dark", integrated)
+
+    def test_author_pages_keep_posts_and_format_fields(self):
+        with tempfile.TemporaryDirectory() as root:
+            db, site = Path(root) / "data.sqlite3", Path(root) / "site"
+            sample = batch()
+            sample["notes"][0].update(title="。", body=".", daily_return="0.97%", net_assets="80174226",
+                                      source_reference="raw archive reference")
+            ingest(db, sample)
+            build(db, site)
+            authors = list((site / "authors").glob("*/index.html"))
+            self.assertEqual(len(authors), 2)
+            first = next(p.read_text(encoding="utf-8") for p in authors
+                         if "示例甲 · 关注实盘" in p.read_text(encoding="utf-8"))
+            self.assertNotIn("示例乙", first)
+            self.assertIn("2026-12-09 报单记录", first)
+            self.assertIn("2026-12-09 16:00", first)
+            self.assertIn("+0.97%", first)
+            self.assertIn("8,017.42 万", first)
+            self.assertIn('<details class="provenance"><summary>来源：复利笔记', first)
+
+    def test_har_maps_reviewed_response_without_request_credentials(self):
+        endpoint = "/notebook/getNotebookInfoById"
+        entry = {
+            "request": {"url": "https://www.fuyinkeji.top" + endpoint + "?token=excluded-secret"},
+            "response": {"status": 200, "content": {
+                "text": '{"code":200,"data":{"note":17,"title":"示例"}}',
+            }},
+        }
+        har = {"log": {"entries": [entry]}}
+        self.assertEqual(inventory(har), [{
+            "entry": 0, "endpoint": endpoint, "data_shape": {"note": "int", "title": "str"},
+        }])
+        recipe = {"observed_at": "2026-12-12T09:00:00+08:00", "records": [{
+            "kind": "notes", "entry": 0, "endpoint": endpoint,
+            "fields": {"id": "/note", "title": "/title"},
+        }]}
+        self.assertEqual(prepare(har, recipe)["notes"], [{"id": "17", "title": "示例"}])
+        recipe["records"][0]["endpoint"] = "/notebook/pageFeedByFollow"
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            prepare(har, recipe)
+
+    def test_har_cli_builds_crosslinks_from_three_captured_endpoints(self):
+        follow, detail, calendar = (
+            "/notebook/pageFeedByFollow",
+            "/notebook/getNotebookInfoById",
+            "/sys/umsRate/getInComeCalendar",
+        )
+        payloads = [
+            (follow, {"records": [{"creator": 42, "name": "示例博主"}]}),
+            (detail, {"creator": 42, "id": 17, "date": "2026-12-11", "title": "样本报单",
+                      "published": "2026-12-11T15:03:00+08:00"}),
+            (calendar, [{"creator": 42, "season": "S18", "date": "2026-12-11",
+                         "rate": "-0.67%", "note": 17}]),
+        ]
+        entries = []
+        for endpoint, data in payloads:
+            encoded = base64.b64encode(json.dumps({"code": 200, "data": data}).encode()).decode()
+            entries.append({
+                "request": {"url": "https://www.fuyinkeji.top" + endpoint},
+                "response": {"status": 200, "content": {"text": encoded, "encoding": "base64"}},
+            })
+        recipe = {
+            "observed_at": "2026-12-12T09:00:00+08:00",
+            "records": [
+                {"entry": 0, "endpoint": follow, "kind": "authors", "rows": "/records",
+                 "fields": {"id": "/creator", "name": "/name"}},
+                {"entry": 1, "endpoint": detail, "kind": "notes",
+                 "fields": {"author_id": "/creator", "id": "/id", "trade_date": "/date",
+                            "title": "/title", "published_at": "/published"}},
+                {"entry": 2, "endpoint": calendar, "kind": "calendar",
+                 "fields": {"author_id": "/creator", "contest_id": "/season",
+                            "trade_date": "/date", "daily_return": "/rate", "note_id": "/note"}},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            capture_file, recipe_file = root / "capture.har", root / "mapping.json"
+            capture_file.write_text(json.dumps({"log": {"entries": entries}}), encoding="utf-8")
+            recipe_file.write_text(json.dumps(recipe), encoding="utf-8")
+            args = ["--database", str(root / "archive.sqlite3"), "--site", str(root / "site")]
+            self.assertEqual(main(args + ["import-har", str(capture_file), str(recipe_file)]), 0)
+            self.assertEqual(main(args + ["build"]), 0)
+            html = (root / "site" / "index.html").read_text(encoding="utf-8")
+            anchor = re.search(r'<article id="(note-[a-f0-9]+)"', html)[1]
+            self.assertEqual(html.count(f'href="#{anchor}"'), 2)
+            self.assertIn("-0.67%", html)

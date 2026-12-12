@@ -9,18 +9,25 @@
 {% for alt in hreflangs %}<link rel="alternate" hreflang="{{ alt.hreflang }}" href="{{ alt.href }}">
 {% endfor %}
 <link rel="stylesheet" href="{{ assets["style.css"] }}">
+<script src="{{ assets['theme.js'] }}"></script>
 </head>
 <body>
 <header class="site">
   <a class="brand" href="{{ prefix }}/">{{ t["site.name"] }}<span>{{ t["site.tagline"] }}</span></a>
-  <nav class="main" aria-label="{{ t['ui.navigation'] }}">
+  <div class="nav-shell"><nav class="main site-nav" aria-label="{{ t['ui.navigation'] }}">
     <a href="{{ prefix }}/sectors/"{% if current == "sectors" %} class="active"{% endif %}>{{ t["nav.sectors"] }}</a>
     <a href="{{ prefix }}/stocks/"{% if current == "stocks" %} class="active"{% endif %}>{{ t["nav.stocks"] }}</a>
     <a href="{{ prefix }}/people/"{% if current == "people" %} class="active"{% endif %}>{{ t["nav.people"] }}</a>
     {% if tgb_archive_url %}<a href="{{ tgb_archive_url }}">{{ t["nav.tgb_archive"] }}</a>{% endif %}
     <a href="{{ prefix }}/radar/"{% if current == "radar" %} class="active"{% endif %}>{{ t["nav.radar"] }}</a>
-  </nav>
-  <span class="spacer"></span>
+    <a href="{{ base_path }}/regulatory/">{{ t["nav.regulatory"] }}</a>
+    <a href="{{ base_path }}/reports/">{{ t["nav.reports"] }}</a>
+  </nav></div>
+  <button class="theme-button" type="button" data-theme-toggle
+    aria-label="{{ t['ui.theme_light'] }}" data-theme-light="{{ t['ui.theme_light'] }}" data-theme-dark="{{ t['ui.theme_dark'] }}">
+    <svg class="theme-sun" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>
+    <svg class="theme-moon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg>
+  </button>
   {% if show_lang_switch %}<a class="lang-switch" href="{{ alt_url }}">{{ t["footer.switch"] }}</a>{% endif %}
 </header>
 
@@ -29,8 +36,9 @@
 </main>
 
 <footer class="site">
-  <div>{{ t["footer.source"] }}</div>
+  {% if current != "radar" %}<div>{{ t["footer.source"] }}</div>
   <div>{{ t["footer.snapshot"] }}: {{ trade_date }}</div>
+  {% endif %}
   <div class="disc">{{ t["footer.disclaimer"] }}</div>
 </footer>
 {% for script in scripts %}
