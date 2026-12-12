@@ -97,6 +97,9 @@ def _record(kind: str, raw: dict) -> tuple[str, dict]:
         return values["id"], values
     if kind == "post_pages":
         _required(values, "author_id", "page", "total_pages", "total_posts")
+        if not all(values[key].isdecimal() and len(values[key]) <= 9
+                   for key in ("page", "total_pages", "total_posts")) or int(values["page"]) == 0:
+            raise ValueError("Invalid post pagination")
         return json.dumps([values["author_id"], values["page"]]), values
     _required(values, "author_id", "trade_date")
     keys = ["author_id", "trade_date"]

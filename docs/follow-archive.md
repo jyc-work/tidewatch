@@ -29,6 +29,8 @@ tidewatch-follow build
 
 导入用关注流中的笔记关联确认博主，再保存同批抓包里的报单详情和收益日历。净资产、仓位、收益和出入金取自报单摘要响应。日历链接取自来源的 `notebookId`，只有本地存在对应作者和日期的报单时才显示。SAZ 中如果包含对应报单的第一张 PNG 或 JPEG 响应，私有档案会一并显示。示例时间应替换成实际采样时间。
 
+打开博主页的帖子和比赛页面会为档案补充个人帖子列表、分页覆盖和比赛排名快照。排名按博主、赛季及成绩日期保存。即使已抓到某个赛季的部分交易日，也应以源站已捕获页数和具体日期判断覆盖程度。
+
 ### 手动映射
 
 在 Fiddler Classic 选中自己有权限查看的相关会话，导出带响应正文的 HAR 1.2。原始抓包放在本机忽略目录中。下列命令只读文件，不请求小程序服务器：
@@ -62,6 +64,8 @@ tidewatch-follow build
 | `authors` | `id`、`name` | |
 | `notes` | `id`、`author_id`、带时区的 `published_at`、`title` | `trade_date`、`contest_id`、`body`、`daily_return`、`net_assets`、`position`、`cash_flow`、`screenshot`、`source_reference` |
 | `calendar` | `author_id`、`contest_id`、`trade_date`、`daily_return` | `contest_name`、`note_id`、`source_note_id`、`source_reference` |
+| `results` | `author_id`、`contest_id`、`trade_date`、`rank` | `group_count`、`group_type`、`total_return`、`total_profit`、`net_assets`、`source_reference` |
+| `post_pages` | `author_id`、`page`、`total_pages`、`total_posts` | `source_reference` |
 | `coverage` | `author_id`、`trade_date`、`status` | |
 
 `screenshot` 支持人工核对过的 PNG 或 JPEG data URL，最大 5 MiB。日期覆盖状态支持 `observed`、`not_published`、`failed` 和 `unavailable`。每批每种自然键最多一条。导入保存允许字段的历史修订，旧批次不能覆盖较新的状态。原始 HAR 留在输入目录，构建只输出渲染好的 HTML。

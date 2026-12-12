@@ -107,6 +107,9 @@ class FollowArchiveTest(unittest.TestCase):
             sample = batch()
             sample["notes"][0].update(title="。", body=".", daily_return="0.97%", net_assets="80174226",
                                       source_reference="raw archive reference")
+            sample["results"] = [{"author_id": "a", "contest_id": "sample", "trade_date": "2026-12-11",
+                                  "rank": "1", "group_count": "64", "total_return": "88.08%"}]
+            sample["post_pages"] = [{"author_id": "a", "page": "1", "total_pages": "15", "total_posts": "141"}]
             ingest(db, sample)
             build(db, site)
             authors = list((site / "authors").glob("*/index.html"))
@@ -118,6 +121,9 @@ class FollowArchiveTest(unittest.TestCase):
             self.assertIn("2026-12-09 16:00", first)
             self.assertIn("+0.97%", first)
             self.assertIn("8,017.42 万", first)
+            self.assertIn("1 / 64", first)
+            self.assertIn("+88.08%", first)
+            self.assertIn("已捕获 1 / 15 页", first)
             self.assertIn('<details class="provenance"><summary>来源：复利笔记', first)
 
     def test_har_maps_reviewed_response_without_request_credentials(self):
