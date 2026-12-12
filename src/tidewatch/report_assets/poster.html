@@ -7,7 +7,7 @@
 <script defer src="{{ assets }}/echarts.min.js"></script><script defer src="{{ assets }}/poster.js"></script>
 </head>
 <body>
-<article id="poster" class="{{ theme }} size-{{ height }}{% if report.rows|length < 9 %} sparse{% endif %}{% if report.rows|length >= 17 %} dense{% endif %}{% if report.status == 'missing' %} missing{% endif %}" style="--poster-height:{{ height }}px">
+<article id="poster" data-report-key="{{ report.key }}" class="{{ theme }} size-{{ height }}{% if report.rows|length < 9 %} sparse{% endif %}{% if report.rows|length >= 17 %} dense{% endif %}{% if report.status == 'missing' %} missing{% endif %}" style="--poster-height:{{ height }}px">
   <header>
     <div class="brand"><svg viewBox="0 0 32 24" width="32" height="24" aria-hidden="true"><path d="M1 19 10 12 17 16 30 3" fill="none" stroke="currentColor" stroke-width="3"/></svg>观潮 <span>REPORT STUDIO</span></div>
     <div class="date">{{ day }}</div>
@@ -21,7 +21,7 @@
       <script type="application/json" id="chart-data">{{ report.chart|tojson }}</script>{% endif %}
     {% if report.rows %}<table><thead><tr><th scope="col">#</th>{% for name in report.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
       <tbody>{% for row in report.rows %}<tr><td class="rank">{{ loop.index }}</td><th scope="row"><span title="{{ row.label }}">{{ row.label }}</span>{% if row.detail %}<small title="{{ row.detail }}">{{ row.detail }}</small>{% endif %}</th>
-      {% for value in row.cells %}<td class="{{ 'positive' if value.startswith('+') else 'negative' if value.startswith('-') else '' }}">{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      {% for value in row.cells %}<td class="{{ 'positive' if value.startswith('+') else 'negative' if value.startswith('-') else 'neutral' if value == '0.00' else '' }}">{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
     </table>{% endif %}
     {% if report.issues %}<aside><b>{{ '数据缺失' if report.status == 'missing' else '数据覆盖有缺口' }}</b>
       {% for issue in report.issues %}<p>{{ issue }}</p>{% endfor %}</aside>{% endif %}

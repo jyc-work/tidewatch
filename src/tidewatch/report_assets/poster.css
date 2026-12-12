@@ -29,7 +29,9 @@ td{font-size:16px}
 thead th:nth-child(n+3){width:145px}
 tbody th span,small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 small{font-size:12px;line-height:1.05;color:var(--muted);margin-top:2px}
-.positive{color:var(--red)}.negative{color:var(--green)}
+#poster[data-report-key="seat-flows"] tbody th small{display:block;max-width:100%;white-space:nowrap;
+  text-overflow:ellipsis;overflow:hidden;overflow-wrap:normal;-webkit-line-clamp:1}
+.positive{color:var(--red)}.negative{color:var(--green)}.neutral{color:var(--muted)}
 aside{margin-top:8px;background:var(--tint);border-left:4px solid var(--warn);padding:6px 10px;font-size:14px}
 aside b{color:var(--warn)} aside p{margin:1px 0}
 footer{margin-top:auto;padding-top:7px;border-top:1px solid var(--line);font-size:14px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}

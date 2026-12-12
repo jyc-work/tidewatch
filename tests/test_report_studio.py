@@ -43,11 +43,15 @@ def test_heat_rank_is_independent_from_net_and_alias_is_attributed(report_inputs
     heat, mood, theme, ladder, flow = reports
     assert heat["rows"][0]["detail"] == "000001"
     assert heat["rows"][0]["cells"] == ("2", "2", "+0.05")
-    assert flow["rows"][0]["label"] == "测试原始营业部甲"
-    assert flow["rows"][0]["detail"] == "社区别名 · 社区甲"
+    assert heat["rows"][1]["label"] == "000002"
+    assert heat["rows"][1]["detail"] == ""
+    assert flow["rows"][0]["label"] == "社区甲"
+    assert flow["rows"][0]["detail"] == "测试原始营业部甲"
     assert raw["seat_mapping"]["11"]["alias_source"] == "community"
     assert raw["lhb"][0]["input_hash"] == "hash"
+    assert [row["label"] for row in mood["rows"]] == ["最高板", "连板晋级率", "封板率"]
     assert mood["rows"][-1]["cells"] == ("100.0%",)
+    assert mood["metrics"] == [("涨停", "1"), ("炸板", "0"), ("跌停池", "0")]
     assert ladder["rows"][0]["cells"] == ("1",)
     assert theme["status"] == "missing"
     html = report_studio._render_html(heat, "2026-12-07", "2026-12-07 23:00:00", 1080, "research", "test")
@@ -149,3 +153,30 @@ def test_png_size_svg_and_layout(report_inputs, tmp_path):
         with image.open(folder / item["png"]) as png:
             assert png.size == (1080, item["height"])
             assert png.getpixel((0, 0)) != png.getpixel((65, 500))
+
+
+def test_money_normalizes_signed_near_zero_values():
+    assert report_data._money(-100_000, signed=True) == "0.00"
+    assert report_data._money(100_000, signed=True) == "0.00"
+    assert report_data._money(-1_000_000, signed=True) == "-0.01"
+
+
+def test_report_studio_toolbar_and_chart_presentation():
+    assets = Path(report_studio.__file__).with_name("report_assets")
+    studio_html = (assets / "studio.html").read_text(encoding="utf-8")
+    studio_css = (assets / "studio.css").read_text(encoding="utf-8")
+    poster_html = (assets / "poster.html").read_text(encoding="utf-8")
+    poster_css = (assets / "poster.css").read_text(encoding="utf-8")
+    poster_js = (assets / "poster.js").read_text(encoding="utf-8")
+
+    assert 'class="studio-toolbar"' in studio_html
+    assert 'id="state" role="status"' in studio_html
+    assert 'id="links" hidden' in studio_html
+    assert "select:focus-visible" in studio_css and "var(--accent)" in studio_css
+    assert "#download" in studio_css and "#preview-link" in studio_css
+    assert 'data-report-key="{{ report.key }}"' in poster_html
+    assert 'data-report-key="seat-flows"' in poster_css
+    assert ".neutral{color:var(--muted)}" in poster_css
+    assert "barMinHeight:6" in poster_js
+    assert "borderRadius" in poster_js
+    assert "label:{show:true" in poster_js

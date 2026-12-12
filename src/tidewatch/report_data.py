@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .calendar import prev_trading_day
-from .render.builder import _load_seat_meta, _load_stock_name_map
+from .render.builder import _load_seat_meta, _load_stock_name_map, _short_seat_name
 from .utils import TZ
 
 YI = 100_000_000
@@ -25,7 +25,12 @@ def _num(value):
 
 
 def _money(value, signed=False):
-    return "—" if value is None else format(value / YI, "+.2f" if signed else ".2f")
+    if value is None:
+        return "—"
+    scaled = value / YI
+    if abs(scaled) < 0.005:
+        return "0.00"
+    return format(scaled, "+.2f" if signed else ".2f")
 
 
 def _percent(value):
@@ -137,8 +142,10 @@ def _seat_reports(raw, names, mappings):
     heat_rows, heat_chart = [], []
     for code, records in ranking:
         hits = len({r["operatedept_code"] for r in records})
-        name = names.get(code) or code
-        heat_rows.append(_row(name, code if name != code else "名称未收录", str(hits), str(len(records)),
+        mapped_name = str(names.get(code) or "").strip()
+        known_name = mapped_name and mapped_name != code and mapped_name not in {"名称未收录", "未知", "未知证券"}
+        name = mapped_name if known_name else code
+        heat_rows.append(_row(name, code if known_name else "", str(hits), str(len(records)),
                               _money(totals(records)[2] if complete else None, True)))
         heat_chart.append((name, hits))
     heat = _report("lhb-top20", "游资龙虎榜 TOP20", "按覆盖席位数排名",
@@ -150,15 +157,16 @@ def _seat_reports(raw, names, mappings):
     flow_rows, flow_chart = [], []
     for code, records in net_rank:
         buy, sell, net = totals(records)
-        name = records[0]["seat_name"]
-        alias = mappings[code].get("alias")
-        detail = f"社区别名 · {alias}" if alias else f"席位代码 · {code}"
-        flow_rows.append(_row(name, detail, _money(buy), _money(sell), _money(net, True)))
-        flow_chart.append((alias or code, round(net / YI, 4)))
+        full_name = records[0]["seat_name"]
+        alias = (mappings[code].get("alias") or "").strip()
+        display_name = alias or _short_seat_name(full_name)
+        chart_value = net / YI
+        flow_rows.append(_row(display_name, full_name, _money(buy), _money(sell), _money(net, True)))
+        flow_chart.append((display_name, 0.0 if abs(chart_value) < 0.005 else round(chart_value, 4)))
     flow = _report("seat-flows", "游资席位资金动向", "按披露席位净额由高到低",
-                   ("原始营业部席位", "买入(亿元)", "卖出(亿元)", "净额(亿元)"), flow_rows,
-                   providers + " · 观潮席位映射", "营业部按原始代码汇总。名称优先使用当日披露，其次为席位档案名称。"
-                   "社区别名仅供参考。"+DISCLAIMER,
+                   ("游资席位", "买入(亿元)", "卖出(亿元)", "净额(亿元)"), flow_rows,
+                   providers + " · 观潮席位映射", "营业部按原始代码汇总。主标题优先采用社区别名或规范简称，"
+                   "副标题保留当日披露的完整营业部名称。" + DISCLAIMER,
                    chart=flow_chart[:5], issues=issues)
     return heat, flow, {code: mappings[code] for code in sorted(codes)}
 
@@ -190,14 +198,22 @@ def _market_reports(radar, prior):
                      chart=[(f"{h} 板", n) for h, n in sorted(counts.items(), reverse=True)[:7]],
                      issues=gaps, metrics=(("收盘涨停", str(len(up))), ("最高板", str(max(counts)) if counts else "—")))
     metrics = [("涨停", str(len(up))), ("炸板", str(len(pools["break"]))),
-               ("跌停池", str(len(pools["down"]))), ("最高板", str(max(counts)) if counts else "—")]
+               ("跌停池", str(len(pools["down"])))]
     prior_known = ({code for code, row in prior["pools"]["up"].items() if (
         type(row.get("ladder")) is int and row["ladder"] >= 2)} if prior else set())
     prior_complete = prior and all(type(row.get("ladder")) is int and row["ladder"] >= 1
                                    for row in prior["pools"]["up"].values())
     rate = f"{len(prior_known & up.keys()) / len(prior_known):.1%}" if prior_complete and prior_known else "—"
-    metrics.append(("连板晋级率", rate))
+    seal_total = len(up) + len(pools["break"])
+    seal_rate = f"{len(up) / seal_total:.1%}" if seal_total else "—"
+    summary_metrics = [
+        ("最高板", str(max(counts)) if counts else "—"),
+        ("连板晋级率", rate),
+        ("封板率", seal_rate),
+    ]
     mood_gaps = [*gaps]
+    if not seal_total:
+        mood_gaps.append("涨停与炸板池均为空，封板率无法计算。")
     check = radar["raw"].get("down_check", {})
     if not check.get("eligible"):
         mood_gaps.append("跌停池暂无独立校验。")
@@ -205,12 +221,12 @@ def _market_reports(radar, prior):
         mood_gaps.append("跌停池与独立抽查结果不完全一致，跌停数按快照口径展示。")
     if rate == "—":
         mood_gaps.append("上一交易日收盘梯队缺失、不完整或无二板以上样本。")
-    summary = [_row(label, "", value) for label, value in metrics]
-    mood = _report("market-mood", "市场情绪日报", "涨跌停与接力表现", ("指标", "当日值"), summary,
+    summary = [_row(label, "", value) for label, value in summary_metrics]
+    mood = _report("market-mood", "市场情绪日报", "涨跌停与接力表现", ("补充指标", "当日值"), summary,
                    source, "晋级率分母为上一交易日收盘二板以上股票，分子为其中本日仍在收盘涨停池的股票。"
-                   "池内家数按证券去重。跌停为来源池口径。",
+                   "池内家数按证券去重；封板率=收盘涨停家数/(收盘涨停家数+炸板家数)。跌停为来源池口径。",
                    chart=[("涨停", len(up)), ("炸板", len(pools["break"])), ("跌停池", -len(pools["down"]))],
-                   issues=mood_gaps, metrics=metrics[:3])
+                   issues=mood_gaps, metrics=metrics)
     return mood, ladder
 
 

@@ -69,14 +69,25 @@ if (desk) {
   const jobLink = date => base + "?" + new URLSearchParams({date});
   function row(label, state, url, kind) {
     const item = document.createElement("li");
-    const title = document.createElement(url ? "a" : "span");
+    const target = document.createElement(url ? "a" : "div");
+    target.className = "tw-desk-row-link";
+    if (url) {
+      target.href = url;
+      target.setAttribute("aria-label", label + " · " + state);
+    }
+    const title = document.createElement("span");
+    title.className = "tw-desk-row-label";
     title.textContent = label;
-    if (url) title.href = url;
     const badge = document.createElement("span");
     badge.className = "tw-desk-state";
     badge.dataset.state = kind;
     badge.textContent = state;
-    item.append(title, badge);
+    const arrow = document.createElement("span");
+    arrow.className = "tw-desk-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "→";
+    target.append(title, badge, arrow);
+    item.append(target);
     return item;
   }
   async function loadDesk() {
