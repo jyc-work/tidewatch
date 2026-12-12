@@ -17,7 +17,7 @@ def report_inputs(tmp_path, monkeypatch):
     history = tmp_path / "history"
     history.mkdir()
     for day in ("2026-12-04", "2026-12-07"):
-        item = {"code": "000001", "ladder": 2, "name": "测试甲"}
+        item = {"code": "000001", "ladder": 2, "name": "<script>测试甲</script>"}
         payload = {"version": 1, "date": day, "observed_at": f"{day}T18:00:00+08:00",
                    "phase": "close", "status": "ok", "source": "fixture",
                    "pools": {"up": [item], "break": [], "down": []}}
@@ -34,7 +34,7 @@ def report_inputs(tmp_path, monkeypatch):
         "11": {"classification": "hot_money", "alias": "社区甲", "alias_source": "community"},
         "22": {"classification": "hot_money", "alias": "社区乙", "alias_source": "community"},
     })
-    monkeypatch.setattr(report_data, "_load_stock_name_map", lambda: {"000001": "<script>测试甲</script>"})
+    monkeypatch.setattr(report_data, "_load_stock_name_map", lambda: {})
     return database, history
 
 
@@ -86,11 +86,47 @@ def test_dated_provider_names_are_kept_separate_from_seat_registry(report_inputs
                     "OPERATEDEPT_NAME": "其他日期营业部"},
                ]}}, ensure_ascii=False)}
     (cache / "upstream.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    summary = {**payload, "url": payload["url"].replace("RPT_BILLBOARD_DAILYDETAILSBUY", "RPT_DAILYBILLBOARD_DETAILS"),
+               "text": json.dumps({"result": {"data": [{"TRADE_DATE": "2026-12-07", "SECURITY_CODE": "000002",
+                                                         "SECURITY_NAME_ABBR": "龙虎榜汇总证券名称"}]}})}
+    (cache / "upstream-summary.json").write_text(json.dumps(summary), encoding="utf-8")
     reports, inputs = report_data.collect(db, history, "2026-12-07")
     assert reports[0]["rows"][0]["label"] == "当日证券名称"
-    assert reports[-1]["rows"][0]["label"] == "当日披露营业部"
+    assert reports[0]["rows"][1]["label"] == "龙虎榜汇总证券名称"
+    assert reports[-1]["rows"][0]["detail"] == "当日披露营业部"
     assert inputs["lhb"][0]["registry_seat_name"] == "测试原始营业部甲"
     assert inputs["lhb_responses"][0]["raw_hash"] == "raw"
+
+
+def test_historical_names_and_verified_radar_ledger(report_inputs):
+    database, history = report_inputs
+    day = "2026-12-07"
+    (history / f"{day}.json").rename(history / "unstamped.json")
+    store = Store(database)
+    pool_fields = dict(pct_chg=None, turnover=None, industry=None)
+    store.upsert_limit_up(trade_date=day, stock_code="000001", pool_type="up", name="当天池名称",
+                         ladder=2, amount=200, source_provider="eastmoney", input_hash="today", **pool_fields)
+    store.upsert_limit_up(trade_date="2026-12-04", stock_code="000002", pool_type="strong", name="此前证券名称",
+                         ladder=0, amount=100, source_provider="eastmoney", input_hash="previous", **pool_fields)
+    store.upsert_limit_up(trade_date="2026-12-08", stock_code="000002", pool_type="strong", name="后来更名",
+                         ladder=0, amount=100, source_provider="eastmoney", input_hash="future", **pool_fields)
+    store.conn.execute("INSERT INTO run_ledger (run_id, task, trade_date, provider, started_at, finished_at, "
+                       "status, row_count, schema_version) VALUES (?,?,?,?,?,?,?,?,?)",
+                       ("radar", "radar", day, "eastmoney", day + "T17:59:00+08:00",
+                        day + "T18:00:00+08:00", "success", 1, "em-pool-v2"))
+    store.conn.commit()
+    store.close()
+    reports, inputs = report_data.collect(database, history, day)
+    assert [row["label"] for row in reports[0]["rows"]] == ["当天池名称", "此前证券名称"]
+    assert inputs["stock_name_sources"] == {"000001": "dated_radar", "000002": "limit_up:2026-12-04"}
+    assert reports[1]["status"] == "ready"
+    assert reports[1]["notes"] and not reports[1]["issues"]
+    assert inputs["radar"]["raw"]["run"]["run_id"] == "radar"
+
+    with sqlite3.connect(database) as db:
+        db.execute("UPDATE run_ledger SET schema_version='em-pool-v1'")
+    reports, _ = report_data.collect(database, history, day)
+    assert reports[1]["status"] == "missing"
 
 
 def test_static_publish_preserves_report_archive(tmp_path):

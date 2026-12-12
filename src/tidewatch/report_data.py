@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .calendar import prev_trading_day
+from .datasource.eastmoney import LHB_SUMMARY_REPORT
 from .render.builder import _load_seat_meta, _load_stock_name_map, _short_seat_name
 from .utils import TZ
 
@@ -41,50 +42,126 @@ def _row(label, detail, *values):
     return {"label": label, "detail": detail, "cells": values}
 
 
-def _report(key, title, subtitle, columns, rows, source, method, *, chart=(), issues=(), metrics=()):
+def _report(key, title, subtitle, columns, rows, source, method, *, chart=(), issues=(), metrics=(), notes=()):
     return dict(key=key, title=title, subtitle=subtitle, columns=columns, rows=rows,
                 source=source, method=method, chart=list(chart), issues=list(issues), metrics=list(metrics),
+                notes=list(notes),
                 status="missing" if not rows and not any(v != "—" for _, v in metrics)
                 else "partial" if issues else "ready")
+
+
+def _same_day_close(value, day):
+    try:
+        stamp = datetime.fromisoformat(value)
+    except (ValueError, TypeError):
+        return False
+    if stamp.utcoffset() is None:
+        return False
+    stamp = stamp.astimezone(TZ)
+    return stamp.date().isoformat() == day and stamp.hour >= 15
+
+
+def _radar_pools(payload):
+    pools = {}
+    for kind in ("up", "break", "down", "strong"):
+        rows = payload["pools"].get(kind, []) if kind == "strong" else payload["pools"][kind]
+        by_code = {row["code"]: row for row in rows}
+        if len(rows) != len(by_code) or any(not CODE.fullmatch(code) for code in by_code):
+            return None
+        pools[kind] = by_code
+    if pools["up"].keys() & (pools["break"].keys() | pools["down"].keys()):
+        return None
+    return dict(pools=pools, raw=payload)
 
 
 def _load_radar(folder, day):
     try:
         payload = json.loads((folder / f"{day}.json").read_text(encoding="utf-8"))
-        stamp = datetime.fromisoformat(payload["observed_at"])
-        if stamp.tzinfo is None:
-            return None
-        stamp = stamp.astimezone(TZ)
         if (payload["version"] != 1 or payload["date"] != day or payload["phase"] != "close"
-                or payload["status"] != "ok" or stamp.date().isoformat() != day or stamp.hour < 15):
+                or payload["status"] != "ok" or not _same_day_close(payload["observed_at"], day)):
             return None
-        pools = {}
-        for kind in ("up", "break", "down"):
-            rows = payload["pools"][kind]
-            by_code = {row["code"]: row for row in rows}
-            if len(rows) != len(by_code) or any(not CODE.fullmatch(code) for code in by_code):
-                return None
-            pools[kind] = by_code
-        if pools["up"].keys() & (pools["break"].keys() | pools["down"].keys()):
-            return None
-        return dict(pools=pools, raw=payload)
+        return _radar_pools(payload)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
+
+
+def _ledger_radar(db, day):
+    # em-pool-v2 checks the date, reported total and every page before writing.
+    run = db.execute("SELECT run_id, schema_version, started_at, finished_at, row_count FROM run_ledger "
+                     "WHERE task='radar' AND trade_date=? AND status='success' AND provider='eastmoney' "
+                     "ORDER BY finished_at DESC, run_id DESC LIMIT 1", (day,)).fetchone()
+    if (not run or run["schema_version"] != "em-pool-v2"
+            or not all(_same_day_close(run[key], day) for key in ("started_at", "finished_at"))):
+        return None
+    rows = list(db.execute("SELECT pool_type, stock_code AS code, name, ladder, first_seal, "
+                           "source_provider, input_hash FROM limit_up WHERE trade_date=? ORDER BY stock_code", (day,)))
+    if not rows or len(rows) != run["row_count"]:
+        return None
+    pools = {kind: [] for kind in ("up", "break", "down", "strong")}
+    for row in rows:
+        if row["pool_type"] not in pools or row["source_provider"] != "eastmoney" or not row["input_hash"]:
+            return None
+        pools[row["pool_type"]].append(dict(row))
+    payload = dict(date=day, pools=pools, source="eastmoney_ledger", run=dict(run))
+    check = db.execute("SELECT eligible, hits_json, observed_at FROM radar_limit_down_check WHERE trade_date=?",
+                       (day,)).fetchone()
+    if check and _same_day_close(check["observed_at"], day):
+        try:
+            hits = json.loads(check["hits_json"])
+        except ValueError:
+            hits = None
+        if isinstance(hits, list) and all(isinstance(row, dict) and "code" in row for row in hits):
+            payload["down_check"] = dict(eligible=check["eligible"], hits=hits, observed_at=check["observed_at"])
+    return _radar_pools(payload)
+
+
+def _stock_names(db, day, codes, radar, disclosed):
+    names, sources = {}, {}
+
+    def add(code, value, source):
+        name = str(value or "").strip()
+        if code not in names and name and not CODE.fullmatch(name) and name not in {
+            "名称未收录", "股票名称未收录", "未知", "未知证券", "—", "-",
+        }:
+            names[code], sources[code] = name, source
+
+    for code in codes:
+        add(code, disclosed.get(code), "dated_lhb")
+    for pool in (radar or {}).get("pools", {}).values():
+        for code in codes & pool.keys():
+            add(code, pool[code].get("name"), "dated_radar")
+    if codes - names.keys():
+        for row in db.execute("""
+            WITH codes AS (SELECT DISTINCT stock_code FROM lhb_record WHERE trade_date=?)
+            SELECT n.stock_code, n.name, n.trade_date, 'stock_daily' AS origin
+                FROM stock_daily n JOIN codes USING (stock_code) WHERE n.trade_date<=? AND n.name!=''
+            UNION ALL
+            SELECT n.stock_code, n.name, n.trade_date, 'limit_up' AS origin
+                FROM limit_up n JOIN codes USING (stock_code) WHERE n.trade_date<=? AND n.name!=''
+            ORDER BY trade_date DESC, origin DESC, name
+        """, (day, day, day)):
+            add(row["stock_code"], row["name"], f"{row['origin']}:{row['trade_date']}")
+    mapping = _load_stock_name_map()
+    for code in codes - names.keys():
+        add(code, mapping.get(code), "stock_names_mapping")
+    return names, sources
 
 
 def _lhb_cache(raw_dir, day):
     """Read date-matched upstream responses already retained by HttpClient."""
     envelopes, seat_names, stock_names = [], defaultdict(set), defaultdict(set)
+    reports = ("RPT_BILLBOARD_DAILYDETAILSBUY", "RPT_BILLBOARD_DAILYDETAILSSELL", LHB_SUMMARY_REPORT)
+    encoded_reports = tuple(report.encode() for report in reports)
     for path in sorted(raw_dir.glob("*.json")):
         try:
             with path.open("rb") as stream:
                 head = stream.read(512)
-                if day.encode() not in head or b"RPT_BILLBOARD_DAILYDETAILS" not in head:
+                if day.encode() not in head or not any(report in head for report in encoded_reports):
                     continue
                 stream.seek(0)
                 cached = json.load(stream)
             params = parse_qs(urlsplit(cached["url"]).query)
-            if (params.get("reportName") not in (["RPT_BILLBOARD_DAILYDETAILSBUY"], ["RPT_BILLBOARD_DAILYDETAILSSELL"])
+            if (params.get("reportName", [""])[0] not in reports
                     or params.get("filter") != [f"(TRADE_DATE='{day}')"] or cached["status"] != 200):
                 continue
             rows = (json.loads(cached["text"]).get("result") or {}).get("data") or []
@@ -142,10 +219,8 @@ def _seat_reports(raw, names, mappings):
     heat_rows, heat_chart = [], []
     for code, records in ranking:
         hits = len({r["operatedept_code"] for r in records})
-        mapped_name = str(names.get(code) or "").strip()
-        known_name = mapped_name and mapped_name != code and mapped_name not in {"名称未收录", "未知", "未知证券"}
-        name = mapped_name if known_name else code
-        heat_rows.append(_row(name, code if known_name else "", str(hits), str(len(records)),
+        name = names.get(code, code)
+        heat_rows.append(_row(name, code if code in names else "", str(hits), str(len(records)),
                               _money(totals(records)[2] if complete else None, True)))
         heat_chart.append((name, hits))
     heat = _report("lhb-top20", "游资龙虎榜 TOP20", "按覆盖席位数排名",
@@ -178,6 +253,8 @@ def _market_reports(radar, prior):
         mood = _report("market-mood", "市场情绪日报", "涨跌停与接力表现", (), [], source, "", issues=issue)
         ladder = _report("limit-ladder", "涨停连板梯队", "按连续封板高度", (), [], source, "", issues=issue)
         return mood, ladder
+    if radar["raw"].get("source") == "eastmoney_ledger":
+        source = "资金雷达 · 东财收盘归档"
     pools = radar["pools"]
     up = pools["up"]
     known = {code: row for code, row in up.items()
@@ -211,22 +288,26 @@ def _market_reports(radar, prior):
         ("连板晋级率", rate),
         ("封板率", seal_rate),
     ]
-    mood_gaps = [*gaps]
+    mood_gaps, notes = [*gaps], []
     if not seal_total:
         mood_gaps.append("涨停与炸板池均为空，封板率无法计算。")
     check = radar["raw"].get("down_check", {})
     if not check.get("eligible"):
-        mood_gaps.append("跌停池暂无独立校验。")
-    elif {row["code"] for row in check.get("hits", [])} != pools["down"].keys():
-        mood_gaps.append("跌停池与独立抽查结果不完全一致，跌停数按快照口径展示。")
-    if rate == "—":
-        mood_gaps.append("上一交易日收盘梯队缺失、不完整或无二板以上样本。")
+        notes.append("跌停池暂无独立抽查记录。")
+    else:
+        check_codes = {row["code"] for row in check.get("hits", [])}
+        if check_codes != pools["down"].keys():
+            notes.append(f"东财跌停池 {len(pools['down'])} 只，独立抽查命中 {len(check_codes)} 只，图表按东财池口径。")
+    if not prior_complete:
+        mood_gaps.append("上一交易日收盘梯队缺失或不完整，无法计算晋级率。")
+    elif not prior_known:
+        notes.append("上一交易日无二板以上样本，晋级率不适用。")
     summary = [_row(label, "", value) for label, value in summary_metrics]
     mood = _report("market-mood", "市场情绪日报", "涨跌停与接力表现", ("补充指标", "当日值"), summary,
                    source, "晋级率分母为上一交易日收盘二板以上股票，分子为其中本日仍在收盘涨停池的股票。"
                    "池内家数按证券去重；封板率=收盘涨停家数/(收盘涨停家数+炸板家数)。跌停为来源池口径。",
                    chart=[("涨停", len(up)), ("炸板", len(pools["break"])), ("跌停池", -len(pools["down"]))],
-                   issues=mood_gaps, metrics=metrics)
+                   issues=mood_gaps, metrics=metrics, notes=notes)
     return mood, ladder
 
 
@@ -252,7 +333,6 @@ def collect(database: Path, history: Path, day: str):
     previous = prev_trading_day(date.fromisoformat(day)).isoformat()
     radar, prior = _load_radar(history, day), _load_radar(history, previous)
     mappings = _load_seat_meta()
-    names = dict(_load_stock_name_map())
     responses, historical_seats, historical_names = _lhb_cache(database.parent / "raw", day)
     with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True, timeout=10)) as db:
         db.row_factory = sqlite3.Row
@@ -263,11 +343,9 @@ def collect(database: Path, history: Path, day: str):
                     "USING(operatedept_code) WHERE r.trade_date=? ORDER BY r.stock_code,r.operatedept_code,r.side")
         concepts = query("SELECT d.*,s.name FROM sector_daily d JOIN sector s USING(sector_code) "
                          "WHERE d.trade_date=? AND s.category='concept' ORDER BY d.sector_code")
-        for table in ("stock_daily", "limit_up"):
-            names.update({r["stock_code"]: r["name"] for r in query(
-                f"SELECT stock_code,name FROM {table} WHERE trade_date=? AND name IS NOT NULL AND name!='' "
-                "ORDER BY stock_code,name")})
-    names.update(historical_names)
+        radar = radar or _ledger_radar(db, day)
+        prior = prior or _ledger_radar(db, previous)
+        names, name_sources = _stock_names(db, day, {r["stock_code"] for r in raw}, radar, historical_names)
     for item in raw:
         name = historical_seats.get(item["operatedept_code"])
         item["seat_name_source"] = "dated_upstream" if name else "seat_registry"
@@ -278,4 +356,5 @@ def collect(database: Path, history: Path, day: str):
     mood, ladder = _market_reports(radar, prior)
     return [heat, mood, _theme_report(concepts), ladder, flow], dict(
         date=day, lhb=raw, lhb_responses=responses, seat_mapping=used_mapping, concepts=concepts, radar=radar,
+        stock_name_sources=name_sources,
         prior_trading_date=previous, prior_radar=prior)

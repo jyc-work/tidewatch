@@ -25,6 +25,7 @@ _PATH = "/api/data/v1/get"
 _QUOTE_HOSTS = ["push2.eastmoney.com"]
 _KL_HOSTS = ["push2his.eastmoney.com"]   # 历史 K 线
 _PAGE_SIZE = 500
+LHB_SUMMARY_REPORT = "RPT_DAILYBILLBOARD_DETAILS"
 _REPORT = {
     "buy": "RPT_BILLBOARD_DAILYDETAILSBUY",
     "sell": "RPT_BILLBOARD_DAILYDETAILSSELL",
@@ -314,3 +315,15 @@ class EastmoneySource:
                 break
             page += 1
         return out
+
+    def lhb_daily_summary(self, trade_date: str) -> list[dict]:
+        """Fetch dated security disclosures, including names absent from seat rows."""
+        rows = []
+        filt = f"(TRADE_DATE='{trade_date}')"
+        page = 1
+        while True:
+            batch = self._datacenter(LHB_SUMMARY_REPORT, filt=filt, page=page)
+            rows.extend(row for row in batch if str(row.get("TRADE_DATE", ""))[:10] == trade_date)
+            if len(batch) < _PAGE_SIZE:
+                return rows
+            page += 1

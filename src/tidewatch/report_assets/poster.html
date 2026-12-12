@@ -27,7 +27,8 @@
       {% for issue in report.issues %}<p>{{ issue }}</p>{% endfor %}</aside>{% endif %}
   </main>
   <footer><div>数据日期 {{ day }}　·　生成 {{ generated }}（北京时间）</div>
-    <div>来源 {{ report.source }}</div>{% if report.method %}<div>口径 {{ report.method }}</div>{% endif %}</footer>
+    <div>来源 {{ report.source }}</div>{% if report.method %}<div>口径 {{ report.method }}</div>{% endif %}
+    {% for note in report.notes %}<div>{{ note }}</div>{% endfor %}</footer>
 </article>
 </body>
 </html>

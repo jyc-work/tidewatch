@@ -7,6 +7,7 @@ export PLAYWRIGHT_BROWSERS_PATH="$PWD/data/report-runtime/browsers"
 if [ -r config/report-runtime.local ]; then
   . ./config/report-runtime.local
 fi
+report_source=${TIDEWATCH_REPORT_SOURCE_ROOT:-$PWD}
 
 if [ "${1:-}" = "--auto" ]; then
   exec 9>data/report-studio-cron.lock
@@ -19,7 +20,18 @@ if [ "${1:-}" = "--auto" ]; then
     if [ "$sides" != 2 ]; then
       timeout 180 python3 -m tidewatch.cli run --stage lhb --date "$day" --force || echo "龙虎榜未补齐 $day"
     fi
+    PYTHONPATH="$report_source/src:$PWD/data/report-runtime/python" timeout 45 python3 -c '
+import sys
+from tidewatch.datasource.eastmoney import EastmoneySource
+from tidewatch.http import HttpClient
+EastmoneySource(HttpClient(retries=2, timeout=6, daily_max_requests=8, raw_dir="data/raw")).lhb_daily_summary(sys.argv[1])
+' "$day" || echo "龙虎榜证券名称归档未补齐 $day"
     timeout 420 python3 -m tidewatch.cli run --stage sectors --category concept --top 96 --date "$day" || echo "题材未补齐 $day"
   fi
 fi
-exec timeout 240 python3 -m tidewatch.report_studio "$@"
+# The report renderer can follow the clean GitHub checkout while intake uses the live runtime.
+export PYTHONPATH="$report_source/src:$PWD/data/report-runtime/python"
+exec timeout 240 python3 -m tidewatch.report_studio \
+  --database "$PWD/data/tidewatch.db" --radar-history "$PWD/dist/radar/history" \
+  --out "$PWD/dist/reports" --archive "$PWD/data/reports" \
+  --echarts "$PWD/data/report-runtime/node_modules/echarts/dist/echarts.min.js" "$@"
