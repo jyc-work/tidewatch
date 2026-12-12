@@ -63,6 +63,7 @@ class TestRender(unittest.TestCase):
         js = (root / "src/tidewatch/render/assets/site-ia.js").read_text(encoding="utf-8")
         self.assertIn(".tw-desk-row-link:hover", css)
         self.assertIn(".tw-desk-state::before", css)
+        self.assertNotIn("body:has(#preview) #links a", css)
         self.assertIn('target.className = "tw-desk-row-link"', js)
         self.assertIn('arrow.textContent = "→"', js)
 

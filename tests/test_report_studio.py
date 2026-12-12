@@ -176,6 +176,7 @@ def test_report_studio_toolbar_and_chart_presentation():
     assert "#download" in studio_css and "#preview-link" in studio_css
     assert 'data-report-key="{{ report.key }}"' in poster_html
     assert 'data-report-key="seat-flows"' in poster_css
+    assert ".neutral{color:var(--muted)}" in poster_css
     assert "barMinHeight:6" in poster_js
     assert "borderRadius" in poster_js
     assert "label:{show:true" in poster_js

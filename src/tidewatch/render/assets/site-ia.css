@@ -65,7 +65,7 @@ body:has(.tw-market-snapshot) footer.site {margin-top:.7rem}
 .tw-desk-row-link:hover .tw-desk-arrow {color:var(--up-text,var(--up));opacity:1}
 body:has(#preview) header.site {max-width:none; margin:0}
 body:has(#preview) {background:var(--paper); color:var(--text)}
-body:has(#preview) select, body:has(#preview) #links a {background:var(--surface); color:var(--text)}
+body:has(#preview) select {background:var(--surface); color:var(--text)}
 @media (max-width:720px) {
   .tw-desk {grid-template-columns:minmax(0,1fr);gap:1rem}
   .tw-market-snapshot dl, .tw-market-more .kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
