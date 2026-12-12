@@ -77,6 +77,17 @@ NAS 可通过现有用户 cron 运行 `PYTHONPATH=src python3 -m tidewatch.radar
 `input_hash` / `algorithm_version`；每次运行写 `run_ledger`（含实际命中域名）。
 不同口径不会拼成同一条曲线（DESIGN §6.4）。
 
+## NAS 代码同步
+
+NAS 使用 `tidewatch-github-sync.timer` 每五分钟检查 GitHub 的 `main` 分支。同步目录为 `/volume1/docker/Python_Proj/tidewatch-releases/github-main`。手机上提交到 `main`，或将 PR 合并到 `main` 后，NAS 会自动拉取。脚本要求同步目录干净，并且只接受快进更新。网站构建和发布继续走现有流程。
+
+```bash
+systemctl --user list-timers tidewatch-github-sync.timer
+journalctl --user -u tidewatch-github-sync.service -n 20
+```
+
+重新安装时，先从 GitHub 克隆 `main` 到同步目录，再将 `scripts/nas_git_sync.sh` 安装为 `~/bin/tidewatch-nas-git-sync.sh`。将 `config/tidewatch-github-sync.service` 和 `config/tidewatch-github-sync.timer` 放入 `~/.config/systemd/user/`，执行 `systemctl --user daemon-reload` 和 `systemctl --user enable --now tidewatch-github-sync.timer`。NAS 用户需启用 linger，以便退出 SSH 或重启后继续运行。
+
 ## 当前状态
 
 - ✅ P0 完成：板块管道跑通（Windows + NAS 双端验证）

@@ -1,0 +1,8 @@
+[Unit]
+Description=Sync Tidewatch source from GitHub main
+
+[Service]
+Type=oneshot
+Environment=TIDEWATCH_CHECKOUT=/volume1/docker/Python_Proj/tidewatch-releases/github-main
+ExecStart=/bin/sh %h/bin/tidewatch-nas-git-sync.sh ${TIDEWATCH_CHECKOUT}
+TimeoutStartSec=90
