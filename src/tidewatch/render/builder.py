@@ -541,8 +541,9 @@ class SiteBuilder:
             code = str(r["operatedept_code"])
             m = meta.get(code, {})
             full_name = r["seat_name"] or code
+            display_name = m.get("alias") or full_name
             seats.append({
-                "name": m.get("alias") or _short_seat_name(full_name), "full_name": full_name, "code": code,
+                "name": _short_seat_name(display_name), "full_name": full_name, "code": code,
                 "v_text": _num((r["buy"] or 0) / 1e8),
                 "pct": round((r["buy"] or 0) / mx_buy * 100, 1),
             })
