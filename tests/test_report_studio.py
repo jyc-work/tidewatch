@@ -171,11 +171,22 @@ def test_report_studio_toolbar_and_chart_presentation():
 
     assert 'class="studio-toolbar"' in studio_html
     assert 'id="state" role="status"' in studio_html
+    assert "<h1>图报中心</h1>" in studio_html
+    assert "Report Studio" not in studio_html
+    assert 'id="jobs"' not in studio_html and "生成记录" not in studio_html
+    studio_js = (assets / "studio.js").read_text(encoding="utf-8")
+    assert 'preview.src = base + variant.html + "?studio-preview=1"' in studio_js
+    assert 'get("preview-link").href = base + variant.html + "?studio-preview=1"' in studio_js
+    assert 'get("jobs").querySelector' not in studio_js
     assert 'id="links" hidden' in studio_html
     assert "select:focus-visible" in studio_css and "var(--accent)" in studio_css
     assert "#download" in studio_css and "#preview-link" in studio_css
     assert 'data-report-key="{{ report.key }}"' in poster_html
+    assert "REPORT STUDIO" not in poster_html
+    assert "<footer>" in poster_html and "数据日期 {{ day }}" in poster_html
     assert 'data-report-key="seat-flows"' in poster_css
+    assert "#poster.studio-preview footer{display:none}" in poster_css
+    assert 'poster.classList.add("studio-preview")' in poster_js
     assert ".neutral{color:var(--muted)}" in poster_css
     assert "barMinHeight:6" in poster_js
     assert "borderRadius" in poster_js

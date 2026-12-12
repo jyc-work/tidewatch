@@ -1,5 +1,8 @@
 (async function () {
   const poster = document.querySelector("#poster");
+  if (new URLSearchParams(location.search).get("studio-preview") === "1") {
+    poster.classList.add("studio-preview");
+  }
   const fit = () => { poster.style.zoom = String(Math.min(1, window.innerWidth / 1080)); };
   fit();
   window.addEventListener("resize", fit);

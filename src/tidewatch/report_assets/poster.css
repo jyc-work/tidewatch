@@ -35,6 +35,7 @@ small{font-size:12px;line-height:1.05;color:var(--muted);margin-top:2px}
 aside{margin-top:8px;background:var(--tint);border-left:4px solid var(--warn);padding:6px 10px;font-size:14px}
 aside b{color:var(--warn)} aside p{margin:1px 0}
 footer{margin-top:auto;padding-top:7px;border-top:1px solid var(--line);font-size:14px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+#poster.studio-preview footer{display:none}
 #poster:is(.size-1440,.size-1920){padding:52px 56px 40px;gap:16px}
 :is(.size-1440,.size-1920) h1{font-size:62px}
 .size-1440.social h1{font-size:68px}

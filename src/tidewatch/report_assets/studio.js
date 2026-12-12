@@ -20,10 +20,10 @@
     links.hidden = preview.hidden = !variant;
     if (!variant) {preview.removeAttribute("src"); return;}
     const base = day.value + "/" + current.revision + "/";
-    get("preview-link").href = base + variant.html;
+    get("preview-link").href = base + variant.html + "?studio-preview=1";
     get("download").href = base + variant.png;
     get("download").download = day.value + "-" + variant.png;
-    preview.src = base + variant.html;
+    preview.src = base + variant.html + "?studio-preview=1";
     frameSize();
     state.textContent = names[variant.status] + " · 生成 " + current.generated_at.slice(0,19).replace("T"," ");
     history.replaceState(null,"","?" + new URLSearchParams({date:day.value,template:template.value,
@@ -58,13 +58,6 @@
     try {
       index = await read("index.json");
       const days = [...new Set([...index.dates,...index.jobs.map(j=>j.date)])].filter(d=>dates.test(d)).sort().reverse();
-      const list = get("jobs").querySelector("ul");
-      for (const item of index.jobs.slice(0,30)) {
-        const li = document.createElement("li");
-        li.textContent = item.date + " · " + (jobs[item.status] || item.status);
-        list.append(li);
-      }
-      get("jobs").hidden = !list.children.length;
       if (!days.length) {state.textContent = "暂无归档图报。"; return;}
       day.replaceChildren(...days.map(d=>option(d,d)));
       day.value = days.includes(initial.get("date")) ? initial.get("date") : index.dates[0] || days[0];
