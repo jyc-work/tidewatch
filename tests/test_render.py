@@ -118,14 +118,15 @@ class TestRender(unittest.TestCase):
     def test_nav_highlight_not_always_sectors(self):
         """导航高亮跟随当前页（之前硬编码高亮板块图谱）。"""
         SiteBuilder(self.store, self.out).build(TARGET)
-        for path, group in (("sectors/index.html", "/sectors/"), ("people/index.html", "/people/"),
-                            ("radar/index.html", "/radar/"), ("stocks/index.html", "/stocks/"),
-                            ("follow/index.html", "/follow/"), ("taoguba/index.html", "/follow/")):
+        for path, group in (("sectors/index.html", "/sectors/"), ("people/index.html", "/radar/"),
+                            ("radar/index.html", "/radar/"), ("stocks/index.html", "/"),
+                            ("follow/index.html", "/research/"), ("taoguba/index.html", "/research/"),
+                            ("workbench/index.html", "/workbench/")):
             html = (self.out / path).read_text(encoding="utf-8")
             primary = re.search(r'<nav class="main site-nav"[^>]*>(.*?)</nav>', html)[1]
             self.assertIn(f'href="{group}" class="active"', primary, path)
             self.assertEqual(primary.count('class="active"'), 1, path)
-            self.assertEqual(primary.count("<a "), 5, path)
+            self.assertEqual(re.findall(r">([^<>]+)</a>", primary), ["市场", "题材", "资金", "研究", "工作台"], path)
         home = (self.out / "index.html").read_text(encoding="utf-8")
         self.assertIn('data-tw-snapshot="/regulatory/summary.json"', home)
         self.assertIn('<details class="tw-market-more">', home)
@@ -244,6 +245,8 @@ class TestRender(unittest.TestCase):
         self.store.conn.commit()
         SiteBuilder(self.store, self.out).build(TARGET)
         html = (self.out / "index.html").read_text(encoding="utf-8")
+        people = (self.out / "people/index.html").read_text(encoding="utf-8")
+        self.assertIn("data-pagination", people)
         for code, full_name, short_name in seats:
             self.assertIn(f'href="/people/{code}/" title="{full_name}">{short_name}</a>', html)
 

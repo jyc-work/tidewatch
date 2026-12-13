@@ -13,17 +13,17 @@ from .publish import _replace_file
 ASSETS = Path(__file__).with_name("assets")
 SHARED = ("site-ia.css", "site-ia.js")
 PRIMARY = (
-    ("themes", "/sectors/", "板块图谱", "Sector atlas"),
-    ("stocks", "/stocks/", "个股", "Stocks"),
-    ("people", "/people/", "席位动向", "Trading seats"),
-    ("research", "/follow/", "研究", "Research"),
-    ("funds", "/radar/", "资金雷达", "Capital radar"),
+    ("market", "/", "市场", "Market"),
+    ("themes", "/sectors/", "题材", "Themes"),
+    ("funds", "/radar/", "资金", "Funds"),
+    ("research", "/research/", "研究", "Research"),
+    ("workbench", "/workbench/", "工作台", "Desk"),
 )
 SECTIONS = {
-    "market": (("/regulatory/", "异动监管", "Regulatory radar"),
-               ("/workbench/", "工作台", "Workbench"), ("/reports/", "图报中心", "Report Studio")),
+    "market": (("/", "市场总览", "Overview"), ("/stocks/", "个股", "Stocks"),
+               ("/regulatory/", "异动监管", "Regulatory radar")),
     "themes": (("/sectors/", "题材与行业", "Themes and industries"),),
-    "stocks": (), "people": (), "funds": (),
+    "funds": (("/radar/", "资金雷达", "Capital radar"), ("/people/", "龙虎榜与席位", "Trading seats")),
     "research": (("/follow/", "关注实盘", "Followed trading journals"),
                  ("/taoguba/", "淘股吧档案", "Taoguba archive")),
     "workbench": (("/workbench/", "工作台", "Workbench"), ("/reports/", "图报中心", "Report Studio")),
@@ -37,7 +37,7 @@ MAIN_OPEN = re.compile(r'<main(?:\s[^>]*)?>', re.I)
 
 def section(path: str) -> str:
     root = path.strip("/").split("/")[0]
-    return {"sectors": "themes", "people": "people", "stocks": "stocks", "radar": "funds",
+    return {"sectors": "themes", "people": "funds", "stocks": "market", "radar": "funds",
             "follow": "research", "taoguba": "research",
             "research": "research", "workbench": "workbench", "reports": "workbench"}.get(root, "market")
 
@@ -206,7 +206,9 @@ def atomic_text(path: Path, html: str) -> None:
 
 
 def adapt_studio(html: str, home: str, tgb: str = "") -> str:
-    if 'data-tw-ia="1"' in html or not HEADER.search(home):
+    if 'data-tw-ia="1"' in html:
+        return adapt(html, "/reports/", tgb=tgb)
+    if not HEADER.search(home):
         return html
     common = "".join(re.findall(r'<(?:link rel="stylesheet"|script src=)[^>]*(?:style\.[^"]*\.css|theme\.[^"]*\.js)"[^>]*>(?:</script>)?', home))
     html = html.replace("</head>", common + "</head>", 1)

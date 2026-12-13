@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "table_scroll.html" import scroll_table %}
+{% from "table_scroll.html" import scroll_table, pagination %}
 {% block content %}
 <p class="eyebrow">{{ t["eyebrow.people"] }}</p>
 <h1>{{ t["people.title"] }}</h1>
@@ -38,6 +38,7 @@
   </tbody>
 </table>
 {% endcall %}
+{{ pagination(t, t["people.title"]) }}
 <p class="subtitle" style="margin-top:14px">{{ t["people.note"] }}</p>
 {% else %}
 <p class="subtitle">{{ t["empty"] }}</p>
