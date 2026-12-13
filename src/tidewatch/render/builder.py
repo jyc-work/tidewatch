@@ -229,7 +229,10 @@ class SiteBuilder:
             self.tgb_archive_url = local_tgb_url.read_text(encoding="utf-8").strip()
         if not self.tgb_archive_url.startswith("https://"):
             self.tgb_archive_url = ""
+        local_follow_url = local_tgb_url.with_name("follow_archive_url.local")
         self.follow_archive_url = os.environ.get("TIDEWATCH_FOLLOW_ARCHIVE_URL", "").strip()
+        if not self.follow_archive_url and local_follow_url.is_file():
+            self.follow_archive_url = local_follow_url.read_text(encoding="utf-8").strip()
         if not self.follow_archive_url.startswith("https://"):
             self.follow_archive_url = ""
         self.out = Path(out_dir)
