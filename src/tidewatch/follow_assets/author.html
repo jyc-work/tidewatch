@@ -4,6 +4,7 @@
 {% block content %}
 <p class="meta"><a href="../../">关注实盘</a> / 博主页</p>
 <h1>{{ author.name }}</h1>
+{% if author.roster_name and author.roster_name != author.name %}<p class="meta">关注列表显示为 {{ author.roster_name }}</p>{% endif %}
 <p class="meta">复利号 {{ author.id }} · {{ author.contests|length }} 个已归档比赛 · {{ author.notes|length }} 篇帖子</p>
 {% if author.post_total %}<p class="meta">来源列表 {{ author.post_total }} 篇 · 已捕获 {{ author.post_pages|length }} / {{ author.page_total }} 页</p>{% endif %}
 <nav class="follow-jumps" aria-label="博主视图"><a href="#feed">比赛</a><a href="#reports">全部帖子</a></nav>

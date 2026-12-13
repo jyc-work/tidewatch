@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import time
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -37,12 +38,12 @@ CREATE TABLE IF NOT EXISTS current_records (
 );
 """
 FIELDS = {
-    "authors": ("id", "name"),
+    "authors": ("id", "name", "roster_name"),
     "notes": ("id", "author_id", "published_at", "trade_date", "contest_id", "title", "body",
               "daily_return", "net_assets", "position", "cash_flow", "screenshot", "source_reference"),
     "calendar": ("author_id", "contest_id", "contest_name", "trade_date", "daily_return", "note_id",
                  "source_note_id", "source_reference"),
-    "results": ("author_id", "contest_id", "trade_date", "rank", "group_count", "group_type",
+    "results": ("author_id", "contest_id", "contest_name", "trade_date", "rank", "group_count", "group_type",
                 "total_return", "total_profit", "net_assets", "source_reference"),
     "post_pages": ("author_id", "page", "total_pages", "total_posts", "source_reference"),
     "coverage": ("author_id", "trade_date", "status"),
@@ -142,6 +143,7 @@ def ingest(database: Path, batch: dict) -> None:
     if batch.get("version") != 1 or batch.get("source") != SOURCE:
         raise ValueError("Expected a version 1 fulibiji batch")
     observed_at = _time(batch.get("observed_at", ""))
+    list_only_notes = set(batch.get("list_only_notes", ()))
     seen = set()
     database.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(database, timeout=15)) as db:
@@ -158,6 +160,21 @@ def ingest(database: Path, batch: dict) -> None:
                     if (kind, key) in seen:
                         raise ValueError(f"Duplicate key in {kind}")
                     seen.add((kind, key))
+                    current = db.execute(
+                        """SELECT c.digest, c.observed_at, r.payload FROM current_records c
+                           JOIN revisions r USING (kind, source_key, digest)
+                           WHERE c.kind=? AND c.source_key=?""",
+                        (kind, key),
+                    ).fetchone()
+                    if current and observed_at >= current[1] and kind == "notes" and key in list_only_notes:
+                        previous = json.loads(current[2])
+                        for field in ("daily_return", "net_assets", "position", "cash_flow", "screenshot"):
+                            if previous.get(field) and not record.get(field):
+                                record[field] = previous[field]
+                        if "/notebook/getNotebookInfoById" in previous.get("source_reference", ""):
+                            for field in ("title", "body", "source_reference"):
+                                if field in previous:
+                                    record[field] = previous[field]
                     payload = json.dumps(record, ensure_ascii=False, sort_keys=True)
                     digest = hashlib.sha256(payload.encode()).hexdigest()
                     db.execute(
@@ -166,10 +183,6 @@ def ingest(database: Path, batch: dict) -> None:
                            observed_at = min(observed_at, excluded.observed_at)""",
                         (kind, key, digest, observed_at, payload),
                     )
-                    current = db.execute(
-                        "SELECT digest, observed_at FROM current_records WHERE kind=? AND source_key=?",
-                        (kind, key),
-                    ).fetchone()
                     if current and current[0] != digest and current[1] == observed_at:
                         raise ValueError(f"Conflicting {kind} revisions at the same observation time")
                     db.execute(
@@ -183,6 +196,60 @@ def ingest(database: Path, batch: dict) -> None:
             if not seen:
                 raise ValueError("Empty import batch")
             _validate(_read(db))
+
+
+def _load_fulibiji_capture(path: Path, observed_at: str) -> dict:
+    from .follow_capture import attach_saz_screenshots, observed_batch, read_saz
+
+    is_saz = path.suffix.lower() == ".saz"
+    har = read_saz(path) if is_saz else json.loads(path.read_text(encoding="utf-8-sig"))
+    batch = observed_batch(har, observed_at)
+    if is_saz:
+        attach_saz_screenshots(path, har, batch)
+    return batch
+
+
+def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str) -> int:
+    """Import complete files from a local inbox and rebuild the private site."""
+    inbox = inbox.resolve()
+    archive_root = database.resolve().parent
+    if not inbox.is_relative_to(archive_root) or inbox.is_relative_to(site.resolve()):
+        raise ValueError("Keep the capture inbox in the archive directory, outside the served site")
+    inbox.mkdir(parents=True, exist_ok=True)
+    data_paths = [p for p in inbox.iterdir() if p.is_file() and not p.is_symlink()
+                  and p.suffix.lower() in {".saz", ".har"}]
+    pending = sorted((p.stat().st_mtime_ns, p) for p in data_paths
+                     if time.time() - p.stat().st_mtime >= 60)
+    failed = False
+    state_path = archive_root / "capture-sync.sqlite3"
+    with closing(sqlite3.connect(state_path, timeout=15)) as state:
+        with state:
+            state.execute("BEGIN IMMEDIATE")
+            state.execute("CREATE TABLE IF NOT EXISTS imported (digest TEXT PRIMARY KEY)")
+            imported = set()
+            for mtime, path in pending:
+                try:
+                    before = path.stat()
+                    with path.open("rb") as stream:
+                        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if digest in imported or state.execute("SELECT 1 FROM imported WHERE digest=?", (digest,)).fetchone():
+                        continue
+                    stamp = datetime.fromtimestamp(mtime // 1_000_000_000, timezone.utc).replace(
+                        microsecond=mtime % 1_000_000_000 // 1000)
+                    batch = _load_fulibiji_capture(path, stamp.isoformat())
+                    after = path.stat()
+                    if before.st_mtime_ns != mtime or (before.st_size, mtime) != (after.st_size, after.st_mtime_ns):
+                        continue
+                    ingest(database, batch)
+                    imported.add(digest)
+                except (OSError, ValueError, KeyError, TypeError, RuntimeError, BadZipFile) as exc:
+                    failed = True
+                    print(f"Capture could not be imported: {path.name} ({type(exc).__name__})")
+            if imported:
+                build(database, site, research_url=research_url)
+                state.executemany("INSERT OR IGNORE INTO imported VALUES (?)", ((key,) for key in imported))
+                print(f"Imported and rendered {len(imported)} capture file(s)")
+    return int(failed)
 
 
 def _anchor(prefix: str, key: str) -> str:
@@ -289,7 +356,7 @@ def build(database: Path, site: Path, *, research_url: str = "") -> Path:
                 continue
             contest_id = result["contest_id"]
             contest = contests.setdefault(contest_id, {
-                "name": f"S{contest_id}" if contest_id.isdecimal() else contest_id,
+                "name": result.get("contest_name") or (f"S{contest_id}" if contest_id.isdecimal() else contest_id),
                 "rows": [], "note_ids": set(), "anchor": _anchor("contest", contest_id),
             })
             contest.setdefault("results", []).append(result)
@@ -451,6 +518,9 @@ def main(argv: list[str] | None = None) -> int:
     native_capture = commands.add_parser("import-fulibiji")
     native_capture.add_argument("capture", type=Path)
     native_capture.add_argument("--observed-at", required=True)
+    sync = commands.add_parser("sync-captures")
+    sync.add_argument("--inbox", type=Path, default=Path("data/follow_archive/inbox"))
+    sync.add_argument("--research-url", default="")
     render = commands.add_parser("build")
     render.add_argument("--research-url", "--funds-url", default="")
     serve = commands.add_parser("serve")
@@ -463,18 +533,17 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Keep the database outside the served site directory")
         if any(part in {"dist", "dist.new", "dist.old"} for part in args.site.resolve().parts):
             raise ValueError("Choose a private site directory outside the public dist tree")
+        if args.command in {"build", "sync-captures"}:
+            research_url = urlsplit(args.research_url)
+            same_site = args.research_url.startswith("/") and not args.research_url.startswith(("//", "/\\"))
+            if args.research_url and not (same_site or research_url.scheme == "https" and research_url.hostname):
+                raise ValueError("Expected an HTTPS research URL or a same-site path")
         if args.command == "import":
             ingest(args.database, json.loads(args.batch.read_text(encoding="utf-8-sig")))
         elif args.command == "import-fulibiji":
-            from .follow_capture import attach_saz_screenshots, observed_batch, read_saz
-
-            is_saz = args.capture.suffix.lower() == ".saz"
-            har = (read_saz(args.capture) if is_saz else
-                   json.loads(args.capture.read_text(encoding="utf-8-sig")))
-            batch = observed_batch(har, args.observed_at)
-            if is_saz:
-                attach_saz_screenshots(args.capture, har, batch)
-            ingest(args.database, batch)
+            ingest(args.database, _load_fulibiji_capture(args.capture, args.observed_at))
+        elif args.command == "sync-captures":
+            return sync_captures(args.inbox, args.database, args.site, research_url=args.research_url)
         elif args.command in ("inspect-har", "import-har", "inspect-saz", "import-saz"):
             from .follow_capture import inventory, prepare, read_saz
 
@@ -486,10 +555,6 @@ def main(argv: list[str] | None = None) -> int:
                 mapping = json.loads(args.mapping.read_text(encoding="utf-8-sig"))
                 ingest(args.database, prepare(har, mapping))
         elif args.command == "build":
-            research_url = urlsplit(args.research_url)
-            same_site = args.research_url.startswith("/") and not args.research_url.startswith(("//", "/\\"))
-            if args.research_url and not (same_site or research_url.scheme == "https" and research_url.hostname):
-                raise ValueError("Expected an HTTPS research URL or a same-site path")
             print(build(args.database, args.site, research_url=args.research_url))
         else:
             if not (args.site / "index.html").is_file():

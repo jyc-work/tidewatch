@@ -15,6 +15,7 @@ ENDPOINTS = {
     "/wechat/user/getUserProfile", "/sys/umsRate/getInComeCalendar",
     "/sys/umsExplodeOrder/getRankInfoByNoteBookId",
     "/notebook/pageNotebookPersonal", "/sys/umsExplodeOrder/getRankInfo",
+    "/follow/following", "/gameConfig/getMyGameConfigListByOpenId",
 }
 HOST = "www.fuyinkeji.top"
 MAX_RESPONSE = 8 * 1024 * 1024
@@ -26,6 +27,8 @@ PROFILE = "/wechat/user/getUserProfile"
 RANK = "/sys/umsExplodeOrder/getRankInfoByNoteBookId"
 PERSONAL_POSTS = "/notebook/pageNotebookPersonal"
 CONTEST_RANK = "/sys/umsExplodeOrder/getRankInfo"
+FOLLOWING = "/follow/following"
+CONTEST_CONFIG = "/gameConfig/getMyGameConfigListByOpenId"
 
 
 class _ArchiveResponse:
@@ -173,11 +176,14 @@ def observed_batch(har: dict, observed_at: str) -> dict:
     sessions = list(_responses(har, with_query=True))
     feed_ids = set()
     profile_ids = {}
+    profile_names = {}
     details = {}
     ranks = {}
     calendars = {}
     personal_pages = {}
     contest_results = {}
+    roster_pages = {}
+    contest_names = {}
     for index, endpoint, data, query in sessions:
         if endpoint == FEED:
             for item in data["list"]:
@@ -189,6 +195,16 @@ def observed_batch(har: dict, observed_at: str) -> dict:
             public_id = data["baseInfo"].get("oneId")
             if account and public_id:
                 profile_ids[account] = str(public_id)
+                name = data["baseInfo"].get("gameName") or data["baseInfo"].get("nickname")
+                if name:
+                    profile_names[account] = name
+        elif endpoint == FOLLOWING and query.get("openId"):
+            viewer = query["openId"][0]
+            roster_pages.setdefault(viewer, {})[int(data["current"])] = data
+        elif endpoint == CONTEST_CONFIG and query.get("openId"):
+            for contest in data:
+                if contest.get("gameSessionName") and contest.get("gameSession") is not None:
+                    contest_names[str(contest["gameSession"])] = contest["gameSessionName"]
         elif endpoint == DETAIL:
             details[str(data["id"])] = (index, data)
         elif endpoint == PERSONAL_POSTS and query.get("openId"):
@@ -202,10 +218,21 @@ def observed_batch(har: dict, observed_at: str) -> dict:
             ranks[query["notebookId"][0]] = data
         elif endpoint == CALENDAR and query.get("openId") and query.get("gameSession"):
             calendars[query["openId"][0], query["gameSession"][0]] = (index, data["inComeCalendarList"])
-    followed = {details[key][1]["openid"] for key in feed_ids.intersection(details)}
+    if len(roster_pages) > 1:
+        raise ValueError("Capture the following roster for only one signed-in account")
+    roster_names = {
+        row["openId"]: row["gameName"]
+        for pages in roster_pages.values() for page in pages.values() for row in page["records"]
+        if row.get("openId") and row.get("gameName")
+    }
+    followed = set(roster_names) or {details[key][1]["openid"] for key in feed_ids.intersection(details)}
     if not followed:
         raise ValueError("Capture the following feed and open at least one of its note details")
-    authors, notes, days, pages, results = {}, {}, [], [], []
+    authors = {profile_ids[account]: {"id": profile_ids[account],
+                                     "name": profile_names.get(account) or roster_names[account],
+                                     "roster_name": roster_names[account]}
+               for account in roster_names if account in profile_ids}
+    notes, days, pages, results = {}, [], [], []
     list_notes = {}
     for (account, number), (index, page) in personal_pages.items():
         if account not in followed or account not in profile_ids:
@@ -224,7 +251,7 @@ def observed_batch(har: dict, observed_at: str) -> dict:
         if account not in profile_ids:
             raise ValueError("Capture the profile of each followed author along with the report")
         author = profile_ids[account]
-        authors[author] = {"id": author, "name": item["gameName"]}
+        authors.setdefault(author, {"id": author, "name": profile_names.get(account) or item["gameName"]})
         rank = ranks.get(key, {})
         notes[key] = {
             "id": key, "author_id": author, "published_at": _published(item["createTime"]),
@@ -239,10 +266,11 @@ def observed_batch(har: dict, observed_at: str) -> dict:
             "source_reference": f"复利笔记 {DETAIL if key in details else PERSONAL_POSTS} · 归档记录 {index}",
         }
     for (account, contest, day), (index, result) in contest_results.items():
-        if account in followed and result.get("rank") and account in profile_ids:
+        if account in followed and account in profile_ids:
             results.append({
                 "author_id": profile_ids[account], "contest_id": contest, "trade_date": day,
-                "rank": str(result["rank"]), "group_count": str(result.get("groupCount") or ""),
+                "rank": str(result.get("rank") or "—"), "group_count": str(result.get("groupCount") or ""),
+                "contest_name": contest_names.get(contest, f"S{contest}"),
                 "group_type": str(result.get("groupType", "")),
                 "total_return": _percent(result.get("totalEarningRate")),
                 "total_profit": str(result.get("totalProfitLoss", "")),
@@ -250,7 +278,7 @@ def observed_batch(har: dict, observed_at: str) -> dict:
                 "source_reference": f"{CONTEST_RANK} · 归档记录 {index}",
             })
     for (account, contest), (index, calendar) in calendars.items():
-        if account not in followed:
+        if account not in followed or account not in profile_ids:
             continue
         author = profile_ids[account]
         for point in calendar:
@@ -265,26 +293,32 @@ def observed_batch(har: dict, observed_at: str) -> dict:
             if note:
                 note["daily_return"] = note["daily_return"] or rate
             days.append({
-                "author_id": author, "contest_id": contest, "contest_name": f"S{contest}",
+                "author_id": author, "contest_id": contest, "contest_name": contest_names.get(contest, f"S{contest}"),
                 "trade_date": day, "daily_return": rate, "source_note_id": note_id,
                 "source_reference": f"复利笔记 {CALENDAR} · 归档记录 {index}",
             })
-    if not any(day["source_note_id"] in notes for day in days):
+    if not roster_names and not any(day["source_note_id"] in notes for day in days):
         raise ValueError("Capture the earnings calendar for at least one of the sampled reports")
+    if not authors:
+        raise ValueError("Open at least one followed author's profile with the captured roster")
     return {"source": "fulibiji", "version": 1, "observed_at": observed_at,
             "authors": list(authors.values()), "notes": list(notes.values()), "calendar": days,
-            "post_pages": pages, "results": results}
+            "post_pages": pages, "results": results,
+            "list_only_notes": sorted(key for key in notes if key not in details)}
 
 
 def attach_saz_screenshots(path, har: dict, batch: dict) -> None:
     notes = {note["id"]: note for note in batch["notes"]}
     wanted = {}
-    for _, endpoint, detail in _responses(har):
-        if endpoint != DETAIL or str(detail["id"]) not in notes or not detail.get("picture"):
-            continue
-        url = urlsplit(detail["picture"][0])
-        if url.scheme == "https" and url.hostname in IMAGE_HOSTS:
-            wanted.setdefault((url.hostname, url.path), set()).add(str(detail["id"]))
+    for _, endpoint, data in _responses(har):
+        candidates = [data] if endpoint == DETAIL else data["list"] if endpoint == PERSONAL_POSTS else []
+        for detail in candidates:
+            key = str(detail.get("id"))
+            if key not in notes or not detail.get("picture"):
+                continue
+            url = urlsplit(detail["picture"][0])
+            if url.scheme == "https" and url.hostname in IMAGE_HOSTS:
+                wanted.setdefault((url.hostname, url.path), set()).add(key)
     if not wanted:
         return
     with ZipFile(path) as archive:

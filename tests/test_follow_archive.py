@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import re
 import sqlite3
 import tempfile
@@ -7,7 +8,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
-from tidewatch.follow_archive import _in_main_shell, build, ingest, main
+from tidewatch.follow_archive import _in_main_shell, build, ingest, main, sync_captures
 from tidewatch.follow_capture import inventory, prepare
 from tidewatch.render.site_chrome import adapt, hub
 
@@ -31,6 +32,38 @@ def batch():
             })
     return {"version": 1, "source": "fulibiji", "observed_at": "2026-12-12T09:00:00+08:00",
             "authors": authors, "notes": notes, "calendar": calendar}
+
+
+def test_capture_inbox_preserves_details_and_deduplicates_files(tmp_path, monkeypatch):
+    database, site = tmp_path / "archive.sqlite3", tmp_path / "site"
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    old = batch()
+    original = old["notes"][0]
+    original.update(source_reference="复利笔记 /notebook/getNotebookInfoById", body="完整正文", position="41%")
+    ingest(database, old)
+    update = batch()
+    note = update["notes"][0]
+    note.update(body="列表摘要", position="", net_assets="800")
+    update["list_only_notes"] = [note["id"]]
+    loaded = []
+
+    def load_capture(path, observed_at):
+        loaded.append(path.name)
+        return update | {"observed_at": observed_at}
+
+    monkeypatch.setattr("tidewatch.follow_archive._load_fulibiji_capture", load_capture)
+    for name in ("capture.saz", "renamed.saz"):
+        path = inbox / name
+        path.write_bytes(b"same capture")
+        os.utime(path, (1797080000, 1797080000))
+
+    assert sync_captures(inbox, database, site, research_url="/follow/") == 0
+    assert sync_captures(inbox, database, site, research_url="/follow/") == 0
+    assert loaded == ["capture.saz"]
+    html = (site / "index.html").read_text(encoding="utf-8")
+    assert "完整正文" in html and "列表摘要" not in html
+    assert "41%" in html and "800" in html
 
 
 class FollowArchiveTest(unittest.TestCase):
