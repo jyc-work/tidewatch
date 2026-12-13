@@ -326,7 +326,7 @@ def build(database: Path, site: Path, *, research_url: str = "") -> Path:
         author["notes"] = [row for row in notes if row["author_id"] == author["id"]]
         author["missing_report_count"] = len({
             row["source_note_id"] for row in author["calendar"]
-            if row.get("source_note_id", "") not in ("", "0") and not row["note"]
+            if row.get("source_note_id", "") not in ("", "0", "None") and not row["note"]
         })
         author["post_pages"] = sorted(
             (row for row in records["post_pages"] if row["author_id"] == author["id"]),
