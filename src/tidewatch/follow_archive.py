@@ -492,7 +492,6 @@ def _in_main_shell(shell: str, archive: str) -> str:
     if not all((mark, close, css_mark, css_close, target, target_close)):
         raise ValueError("Invalid TideWatch archive or module shell")
     head = before.replace("</head>", f"<style>{styles}</style></head>", 1)
-    head = head.replace("<body>", '<body class="follow-page">', 1)
     title = re.search(r"<title>[^<]*</title>", archive)
     if title:
         head = re.sub(r"<title>[^<]*</title>", lambda _: title[0], head, count=1)
