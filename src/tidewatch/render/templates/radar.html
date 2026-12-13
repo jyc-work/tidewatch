@@ -110,7 +110,7 @@
         <td class="num">{{ s.amount_text }}</td>
         <td class="num">{{ s.turnover_text }}</td>
         {% if pool_key == "up" %}<td class="num">{{ s.ladder or "-" }}</td>{% endif %}
-        <td>{{ s.industry }}</td>
+        <td class="radar-industry" title="{{ s.industry }}">{{ s.industry }}</td>
         {% if show_seals %}
         <td class="num">{{ s.first_seal or "—" }}</td>
         {% if pool_key == "up" %}

@@ -4,8 +4,21 @@
 <p class="eyebrow">{{ t["eyebrow.people"] }}</p>
 <h1>{{ t["people.title"] }}</h1>
 <p class="subtitle">{{ t["people.subtitle"] }}</p>
-<div class="list-toolbar">
-  <input type="search" class="list-filter" placeholder="{{ t['ui.filter'] }}" autocomplete="off" aria-label="{{ t['ui.filter'] }}">
+<div class="list-toolbar seat-toolbar">
+  <label>{{ t["people.date"] }}
+    {% if seat_dates|length > 1 %}
+    <select data-seat-date>
+      {% for date, url in seat_dates %}<option value="{{ url }}"{% if date == trade_date %} selected{% endif %}>{{ date }}</option>{% endfor %}
+    </select>
+    {% else %}<time datetime="{{ trade_date }}">{{ trade_date }}</time>{% endif %}
+  </label>
+  <input type="search" class="list-filter" placeholder="{{ t['people.filter'] }}" autocomplete="off" aria-label="{{ t['people.filter'] }}">
+  <div class="seat-types" role="group" aria-label="{{ t['people.col.type'] }}">
+    <button type="button" data-seat-filter="all" aria-pressed="true">{{ t['people.all'] }}</button>
+    {% for kind in ("hot_money", "institution", "quant_like", "northbound") %}
+    <button type="button" data-seat-filter="{{ kind }}" aria-pressed="false">{{ t['people.cls.' + kind] }}</button>
+    {% endfor %}
+  </div>
   <span class="filter-count" role="status"></span>
 </div>
 <p class="filter-empty" hidden>{{ t["ui.no_matches"] }}</p>
@@ -17,7 +30,7 @@
     <tr>
       <th>{{ t["people.col.seat"] }}</th>
       <th>{{ t["people.col.type"] }}</th>
-      <th>{{ t["people.col.buy"] }}</th>
+      <th aria-sort="descending" data-dir="desc">{{ t["people.col.buy"] }}</th>
       <th>{{ t["people.col.sell"] }}</th>
       <th>{{ t["people.col.net"] }}</th>
       <th>{{ t["people.col.records"] }}</th>
@@ -26,8 +39,8 @@
   <tbody>
   {% for s in seats %}
     {% set href = prefix + "/people/" + s.code + "/" %}
-    <tr data-href="{{ href }}" data-search="{{ s.full_name }}">
-      <td><a class="seat-name" href="{{ href }}" title="{{ s.full_name }}" aria-label="{{ s.name }} · {{ s.full_name }}"><span class="seat-full">{{ s.name }}</span><span class="seat-short">{{ s.short_name }}</span></a></td>
+    <tr{% if s.code in seat_links %} data-href="{{ href }}"{% endif %} data-seat-type="{{ s.cls }}" data-search="{{ s.full_name }}">
+      <td>{% if s.code in seat_links %}<a class="seat-name" href="{{ href }}" title="{{ s.full_name }}">{{ s.short_name }}</a>{% else %}<span title="{{ s.full_name }}">{{ s.short_name }}</span>{% endif %}</td>
       <td><span class="seat-tag {{ s.cls_css }}">{{ s.cls_text }}</span></td>
       <td class="num">{{ s.buy_text }}</td>
       <td class="num">{{ s.sell_text }}</td>

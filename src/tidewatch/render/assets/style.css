@@ -878,3 +878,20 @@ header.site {
   .nav-shell .site-nav { padding-right: 12px; }
   .theme-button { width: 36px; height: 36px; }
 }
+
+
+/* Readable radar and trading-seat controls. */
+.radar-datebar {align-items:center; flex-wrap:wrap; gap:8px 14px}
+.radar-datebar [data-live-status] {margin:0}
+.radar-date-options {scrollbar-width:thin; scrollbar-color:var(--line) var(--surface)}
+.radar-date-options button[aria-pressed=true] {color:var(--selected-accent); background:var(--surface-raised)}
+.radar-watch .watch-recovered {color:var(--accent-green, var(--down))}
+.radar-watch .watch-watch {color:var(--selected-accent)}
+.radar-watch .watch-review {color:var(--muted)}
+.radar-industry {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.t-live .radar-industry {min-width:7.5em; max-width:13em}
+.t-watch td:nth-child(4) {min-width:7.5em; white-space:normal}
+.page-people .seat-toolbar, .seat-types {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+.seat-toolbar select, .seat-types button {font:inherit; color:var(--text-2); background:var(--surface-raised); border:1px solid var(--line); border-radius:var(--r-m); padding:4px 8px}
+.seat-types button {cursor:pointer}
+.seat-types button[aria-pressed=true] {color:var(--selected-accent); border-color:currentColor}

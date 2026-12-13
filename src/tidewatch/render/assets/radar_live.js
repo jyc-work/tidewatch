@@ -81,13 +81,14 @@
         var height = item.ladder + " " + source.boardUnit;
         watchCell(row, item.origin, item.core ? height + " · " + labels.watchCore : height);
         watchCell(row, percent(item.pct), "MA5 " + percent(item.ma5));
-        watchCell(row, item.industry, item.peers == null ? null : String(item.peers));
+        row.lastElementChild.className = item.pct > 0 ? "up" : item.pct < 0 ? "down" : "";
+        watchCell(row, item.industry, item.peers == null ? null : labels.watchPeerCount.replace("{count}", item.peers));
         var status = labels["watch" + item.status[0].toUpperCase() + item.status.slice(1)];
         var detail = item.recovered || (item.volume_ratio == null ? "" :
           labels.watchVolume.replace("{ratio}", item.volume_ratio.toFixed(2)));
         if (item.touch === "yes") detail = [detail, labels.watchTouched].filter(Boolean).join(" · ");
         watchCell(row, status, detail || null);
-        if (item.status === "watch") row.lastElementChild.classList.add("up");
+        row.lastElementChild.classList.add("watch-status", "watch-" + item.status);
         frag.append(row);
       });
       watchTable.tBodies[0].replaceChildren(frag);
@@ -154,7 +155,7 @@
       var row = document.createElement("tr");
       cell(row, item.name);
       cell(row, item.code);
-      cell(row, item.pct == null ? null : item.pct.toFixed(2) + "%");
+      cell(row, percent(item.pct));
       if (item.pct) row.cells[2].className = item.pct > 0 ? "up" : "down";
       cell(row, item.amount == null ? null : (item.amount / 100000000).toFixed(2));
       cell(row, item.first_seal);
@@ -164,6 +165,8 @@
       cell(row, item.break_times);
       cell(row, item.turnover == null ? null : item.turnover.toFixed(2) + "%");
       cell(row, item.industry);
+      row.lastElementChild.classList.add("radar-industry");
+      if (item.industry) row.lastElementChild.title = item.industry;
       fragment.appendChild(row);
     });
     table.tBodies[0].replaceChildren(fragment);

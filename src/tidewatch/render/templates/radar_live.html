@@ -13,16 +13,16 @@
     <details data-radar-date><summary>{{ t["radar.history.label"] }} <strong data-radar-current>{{ t["radar.history.current"] }}</strong></summary>
       <div class="radar-date-options" data-radar-dates></div>
     </details>
+    <p class="subtitle" data-live-status role="status">{{ t["radar.live.waiting"] }}</p>
   </div>
-  <p class="subtitle" data-live-status role="status">{{ t["radar.live.waiting"] }}</p>
   <div data-live-content hidden>
     <section class="radar-live-ladder" data-live-ladder hidden>
       <h2>{{ t["radar.ladder"] }}</h2>
       <div class="ladder-strip" data-live-boards></div>
     </section>
     <details class="radar-watch" data-break-watch
-             {% for key in ("waiting", "empty", "missing", "gap", "watch", "review", "unverified", "excluded", "recovered", "expired", "touched", "core", "volume") %}
-             data-watch-{{ key }}="{{ t['radar.watch.' + key] }}"{% endfor %}>
+             {% for key in ("waiting", "empty", "missing", "gap", "watch", "review", "unverified", "excluded", "recovered", "expired", "touched", "core", "volume", "peer-count") %}
+             data-watch-{{ key }}="{{ t['radar.watch.' + key.replace('-', '_')] }}"{% endfor %}>
       <summary>{{ t["radar.watch.title"] }} <span data-watch-summary></span></summary>
       <p class="subtitle" data-watch-note role="status"></p>
       <div data-watch-results hidden>

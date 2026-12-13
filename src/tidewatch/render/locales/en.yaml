@@ -106,6 +106,9 @@ footer:
   switch: 中文
 
 people:
+  filter: Filter by seat name or alias…
+  date: Trading date
+  all: All
   title: Seat Activity
   subtitle: Dragon-tiger list seat ranking · from public disclosures
   col:
@@ -180,6 +183,7 @@ radar:
   ingested: Latest import
   published: Published review snapshot
   watch:
+    peer_count: "{count} industry peers at limit-up"
     title: Broken-Streak Watchlist
     waiting: Loading post-close observations…
     empty: No broken-streak observations for this date.

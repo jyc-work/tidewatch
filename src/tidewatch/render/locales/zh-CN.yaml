@@ -106,6 +106,9 @@ footer:
   switch: English
 
 people:
+  filter: 筛选席位名称或别名…
+  date: 交易日期
+  all: 全部
   title: 席位动向
   subtitle: 龙虎榜席位买卖排行 · 数据来自公开披露
   col:
@@ -180,6 +183,7 @@ radar:
   ingested: 最近入库时间
   published: 已发布复盘快照
   watch:
+    peer_count: "同业涨停 {count}"
     title: 断板观察池
     waiting: 正在读取收盘观察记录…
     empty: 这一天没有可展示的断板观察记录。
@@ -246,7 +250,7 @@ radar:
     industry: 行业
     first_seal: 首封
     last_seal: 末封
-    seal_fund: 封单额（亿元）
+    seal_fund: 封单额(亿)
     break_times: 炸板次数
   scope_label: 覆盖范围
   scope_industry: 行业板块

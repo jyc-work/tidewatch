@@ -15,13 +15,15 @@
     var searchText = new WeakMap();
     var frame = 0;
     var ladder = "all";
+    var seatType = "all";
+    var seatButtons = Array.from(document.querySelectorAll("[data-seat-filter]"));
     var ladderButtons = Array.from(document.querySelectorAll("[data-ladder-filter]"));
 
     function apply() {
       var q = input.value.trim().toLowerCase();
       var shown = 0, total = 0;
       var ladderOn = ladder !== "all";
-      var filtering = !!q || ladderOn;
+      var filtering = !!q || ladderOn || seatType !== "all";
       document.querySelectorAll("[data-filter-pool]").forEach(function (pool) {
         pool.hidden = filtering;
       });
@@ -35,7 +37,8 @@
           if (eligible) total++;
           if (!searchText.has(tr)) searchText.set(tr, (tr.textContent + " " + (tr.dataset.search || "")).toLowerCase());
           var hit = eligible && (!q || searchText.get(tr).indexOf(q) >= 0) &&
-                    (!ladderOn || tr.dataset.ladder === ladder);
+                    (!ladderOn || tr.dataset.ladder === ladder) &&
+                    (seatType === "all" || tr.dataset.seatType === seatType);
           if (tr.hidden === hit) tr.hidden = !hit;
           if (hit) { shown++; matches++; }
         });
@@ -45,6 +48,20 @@
       if (count) count.textContent = filtering ? shown + " / " + total : "";
       if (empty) empty.hidden = !filtering || shown !== 0;
     }
+
+    seatButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        seatType = btn.dataset.seatFilter;
+        seatButtons.forEach(function (other) {
+          other.setAttribute("aria-pressed", String(other.dataset.seatFilter === seatType));
+        });
+        apply();
+      });
+    });
+    var seatDate = document.querySelector("[data-seat-date]");
+    if (seatDate) seatDate.addEventListener("change", function () {
+      location.assign(seatDate.value);
+    });
 
     ladderButtons.forEach(function (btn) {
       btn.addEventListener("click", function () {

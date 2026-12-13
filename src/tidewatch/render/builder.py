@@ -875,6 +875,73 @@ class SiteBuilder:
         html = adapt(html, path, self.base_path, english=english, tgb=self.tgb_archive_url)
         out_path.write_text(_minify_html(html), encoding="utf-8")
 
+    def render_seat_lists(self, locale, i18n, trade_date, locales, current_rows):
+        rows = self._q("SELECT DISTINCT trade_date FROM lhb_record WHERE trade_date < ? "
+                       "ORDER BY trade_date DESC LIMIT 29", (trade_date,))
+        routes = [(trade_date, "/people/")] + [
+            (row["trade_date"], f'/people/history/{row["trade_date"]}/') for row in rows
+        ]
+        choices = [(day, self.base_path + locale_prefix(locale) + route) for day, route in routes]
+        seat_links = {row["code"] for row in current_rows}
+        for day, route in routes:
+            context = self._ctx(locale, i18n, title=i18n.t("people.title"),
+                                desc=i18n.t("people.subtitle"), path=route,
+                                trade_date=day, locales=locales, current="people")
+            context.update(seats=current_rows if day == trade_date else self._people_rows(day, i18n),
+                           seat_dates=choices, seat_links=seat_links)
+            out = self.out / locale_prefix(locale).lstrip("/") / route.strip("/") / "index.html"
+            self._render("people.html", out, context)
+        return len(routes)
+
+    def render_radar(self, locale, i18n, trade_date, locales, intraday):
+        base = self.out / locale_prefix(locale).lstrip("/")
+        pools, ladder = self._radar_data(trade_date)
+        rctx = self._ctx(locale, i18n, title=i18n.t("radar.title"),
+                         desc=i18n.t("radar.subtitle"), path="/radar/",
+                         trade_date=trade_date, locales=locales, current="radar")
+        rctx["pools"] = pools
+        rctx["ladder"] = ladder
+        rctx["radar_live_url"] = f"{self.base_path}/radar/live.json"
+        radar_run = self._q(
+            "SELECT finished_at FROM run_ledger WHERE task='radar' AND trade_date=? "
+            "AND status='success' AND schema_version IN ('em-pool-v2','em-pool-v3') "
+            "ORDER BY finished_at DESC LIMIT 1", (trade_date,),
+        )
+        rctx["radar_received_at"] = (
+            radar_run[0]["finished_at"][:19].replace("T", " ")
+            if radar_run and radar_run[0]["finished_at"] else ""
+        )
+        down_checks = self._q(
+            "SELECT observed_at,eligible,hits_json FROM radar_limit_down_check WHERE trade_date=?",
+            (trade_date,),
+        )
+        if down_checks:
+            rctx["down_check"] = {"observed_at": down_checks[0]["observed_at"],
+                                  "eligible": down_checks[0]["eligible"],
+                                  "hits": json.loads(down_checks[0]["hits_json"])}
+        rctx["seal_details"] = {
+            pool for pool in ("up", "break")
+            if any(row[field] is not None for row in pools[pool]
+                   for field in ("first_seal", "last_seal", "seal_fund", "break_times"))
+        }
+        if intraday:
+            names = self._all_stock_names(trade_date)
+            detail_codes = {stock["code"] for stock in self._stock_detail_rows(trade_date)}
+            status = {}
+            for pool in ("up", "break", "down", "strong"):
+                for stock in pools[pool]:
+                    status.setdefault(stock["code"], pool)
+            rctx["intraday"] = {
+                **intraday,
+                "events": [
+                    {**event, "name": names.get(event["code"]) or event["code"],
+                     "has_page": event["code"] in detail_codes,
+                     "close_pool": status.get(event["code"])}
+                    for event in intraday["events"]
+                ],
+            }
+        self._render("radar.html", base / "radar" / "index.html", rctx)
+
     # ---------------- 构建 ----------------
     def build(self, trade_date: str, locales: tuple[str, ...] = SUPPORTED) -> dict:
         self._cache.clear()
@@ -959,12 +1026,7 @@ class SiteBuilder:
 
         # 游资席位
         prows = self._people_rows(trade_date, i18n)
-        pctx = self._ctx(locale, i18n, title=i18n.t("people.title"),
-                         desc=i18n.t("people.subtitle"), path="/people/",
-                         trade_date=trade_date, locales=locales, current="people")
-        pctx["seats"] = prows
-        self._render("people.html", base / "people" / "index.html", pctx)
-        n += 1
+        n += self.render_seat_lists(locale, i18n, trade_date, locales, prows)
 
         for s in prows:
             dctx = self._ctx(locale, i18n, title=s["name"],
@@ -977,52 +1039,7 @@ class SiteBuilder:
             n += 1
 
         # 资金雷达
-        pools, ladder = self._radar_data(trade_date)
-        rctx = self._ctx(locale, i18n, title=i18n.t("radar.title"),
-                         desc=i18n.t("radar.subtitle"), path="/radar/",
-                         trade_date=trade_date, locales=locales, current="radar")
-        rctx["pools"] = pools
-        rctx["ladder"] = ladder
-        rctx["radar_live_url"] = f"{self.base_path}/radar/live.json"
-        radar_run = self._q(
-            "SELECT finished_at FROM run_ledger WHERE task='radar' AND trade_date=? "
-            "AND status='success' AND schema_version IN ('em-pool-v2','em-pool-v3') "
-            "ORDER BY finished_at DESC LIMIT 1", (trade_date,),
-        )
-        rctx["radar_received_at"] = (
-            radar_run[0]["finished_at"][:19].replace("T", " ")
-            if radar_run and radar_run[0]["finished_at"] else ""
-        )
-        down_checks = self._q(
-            "SELECT observed_at,eligible,hits_json FROM radar_limit_down_check WHERE trade_date=?",
-            (trade_date,),
-        )
-        if down_checks:
-            rctx["down_check"] = {"observed_at": down_checks[0]["observed_at"],
-                                  "eligible": down_checks[0]["eligible"],
-                                  "hits": json.loads(down_checks[0]["hits_json"])}
-        rctx["seal_details"] = {
-            pool for pool in ("up", "break")
-            if any(row[field] is not None for row in pools[pool]
-                   for field in ("first_seal", "last_seal", "seal_fund", "break_times"))
-        }
-        if intraday:
-            names = self._all_stock_names(trade_date)
-            detail_codes = {stock["code"] for stock in self._stock_detail_rows(trade_date)}
-            status = {}
-            for pool in ("up", "break", "down", "strong"):
-                for stock in pools[pool]:
-                    status.setdefault(stock["code"], pool)
-            rctx["intraday"] = {
-                **intraday,
-                "events": [
-                    {**event, "name": names.get(event["code"]) or event["code"],
-                     "has_page": event["code"] in detail_codes,
-                     "close_pool": status.get(event["code"])}
-                    for event in intraday["events"]
-                ],
-            }
-        self._render("radar.html", base / "radar" / "index.html", rctx)
+        self.render_radar(locale, i18n, trade_date, locales, intraday)
         n += 1
 
         # 个股研究
