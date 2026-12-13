@@ -180,8 +180,9 @@ def hub(home: str, path: str, prefix: str, english: bool, tgb: str, *, follow: s
         )
         return adapt(f'{head}<body>{header}<main>{content}</main></body></html>',
                      path, prefix, english=english, tgb=tgb)
-    only_archive = tgb.startswith("https://") and not follow.startswith("https://")
-    destination = tgb if only_archive else site_url(prefix, "/follow/", english)
+    private_follow = follow.startswith("https://")
+    only_archive = tgb.startswith("https://") and not private_follow
+    destination = follow if private_follow else tgb if only_archive else site_url(prefix, "/follow/", english)
     label = title if only_archive else ("Followed trading journals" if english else "关注实盘")
     refresh = f'<meta http-equiv="refresh" content="0;url={escape(destination, quote=True)}">'
     return (head.replace("</head>", refresh + "</head>", 1)

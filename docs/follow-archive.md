@@ -16,7 +16,7 @@ tidewatch-follow serve
 
 预览完整导航时，先在单独目录构建观潮主站，再运行 `tidewatch-follow build` 和 `tidewatch-follow serve --port 8716 --tidewatch-dist <主站构建目录>`。如已有淘股吧静态档案，可加 `--taoguba-site <淘股吧的 site 目录>`，在同一站点查看两份档案。独立档案可用 `build --research-url <研究页地址>` 添加返回链接。
 
-正式部署可通过 `TIDEWATCH_FOLLOW_ARCHIVE_URL` 给模块配置私有 HTTPS 档案的链接，再按原有流程构建主站。主站构建只生成模块入口，档案页面目录应由有访问控制的站点提供。
+正式部署时，先构建私有档案，再用 `tidewatch-follow integrate --tidewatch-home <主站首页文件> --main-origin <观潮 HTTPS 源> --taoguba-url <淘股吧私有 HTTPS 地址> --output <私有档案发布目录>` 套用观潮导航。发布目录由现有私有 HTTPS 服务提供。将 `TIDEWATCH_FOLLOW_ARCHIVE_URL` 配为发布后的「关注实盘」地址，主站「研究」将直接进入该地址。淘股吧首页的「关注实盘」使用同一私有服务的 `/follow/` 路径。数据库、抓包和收件目录留在发布目录之外。
 
 ## 导入抓包
 

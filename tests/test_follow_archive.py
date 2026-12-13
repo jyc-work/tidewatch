@@ -7,8 +7,9 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from tidewatch.follow_archive import _in_main_shell, build, ingest, main, sync_captures
+from tidewatch.follow_archive import _in_main_shell, build, ingest, integrate_site, main, sync_captures
 from tidewatch.follow_capture import inventory, prepare
 from tidewatch.render.site_chrome import adapt, hub
 
@@ -110,6 +111,30 @@ class FollowArchiveTest(unittest.TestCase):
             ingest(db, {"source": "fulibiji", "version": 1,
                         "observed_at": "2026-12-13T09:00:00+08:00", "notes": [later_note]})
             self.assertNotIn("仅有收益数据", build(db, site).read_text(encoding="utf-8"))
+
+    def test_private_archive_keeps_shared_navigation(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "rendered"
+            source.mkdir()
+            home = root / "home.html"
+            home.write_text('<html><head><title>观潮</title><link rel="stylesheet" href="/assets/style.css">'
+                            '</head><body><header class="site"><nav class="main site-nav"></nav></header>'
+                            '<main></main></body></html>', encoding="utf-8")
+            (source / "index.html").write_text('<style id="follow-module-style">.x{}</style>'
+                                              '<main class="follow-archive">私有归档</main>', encoding="utf-8")
+            main_url = "https://tidewatch.example.test"
+            tgb = "https://archive.example.test/"
+            self.assertEqual(integrate_site(source, root / "private", home, main_url, tgb), 1)
+            page = (root / "private/index.html").read_text(encoding="utf-8")
+            self.assertIn('href="/follow/" class="active" aria-current="page"', page)
+            self.assertIn(f'href="{tgb}">淘股吧档案</a>', page)
+            self.assertIn(f'href="{main_url}/research/" class="active"', page)
+            self.assertIn(f'href="{main_url}/assets/style.css"', page)
+            self.assertIn('noindex,nofollow', page)
+            self.assertIn('私有归档', page)
+            self.assertIn(f'url={tgb}follow/', hub(home.read_text(encoding="utf-8"), "/research/", "",
+                                                False, tgb, follow=tgb + "follow/"))
 
     def test_follow_is_a_research_module_with_optional_private_archive(self):
         shell = '<html><head></head><header class="site"><nav class="main site-nav"></nav></header></html>'

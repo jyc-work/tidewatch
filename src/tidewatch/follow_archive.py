@@ -13,6 +13,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import partial
+from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
@@ -21,7 +22,7 @@ from zipfile import BadZipFile
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
-from .render.site_chrome import atomic_text
+from .render.site_chrome import SUBNAV, atomic_text, hub, link
 
 SOURCE = "fulibiji"
 SCHEMA = """
@@ -498,6 +499,39 @@ def _in_main_shell(shell: str, archive: str) -> str:
     return head + opening + content + close + after
 
 
+def integrate_site(source: Path, output: Path, home: Path, main_origin: str, taoguba_url: str) -> int:
+    """Apply TideWatch navigation to rendered files on the private archive host."""
+    main_origin = main_origin.rstrip("/")
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?", main_origin):
+        raise ValueError("Expected the main TideWatch HTTPS origin")
+    archive = urlsplit(taoguba_url)
+    if archive.scheme != "https" or not archive.hostname or archive.username or archive.password:
+        raise ValueError("Expected a private Taoguba HTTPS URL")
+    if (output.resolve().is_relative_to(source.resolve())
+            or any(part in {"dist", "dist.new", "dist.old"} for part in output.resolve().parts)):
+        raise ValueError("Choose a separate private output directory outside the public dist tree")
+    shell = hub(home.read_text(encoding="utf-8"), "/follow/", "", False, taoguba_url)
+    shell = re.sub(r'((?:href|src)=")(/(?!/))', lambda m: m[1] + main_origin + m[2], shell)
+    subnav = ('<nav class="tw-subnav" aria-label="二级导航">'
+              + link("/follow/", "关注实盘", True)
+              + link(taoguba_url, "淘股吧档案") + "</nav>")
+    shell = SUBNAV.sub(lambda _: subnav, shell, count=1)
+    policy = ("default-src 'none'; base-uri 'none'; img-src data:; "
+              f"style-src 'unsafe-inline' {main_origin}; script-src {main_origin}")
+    metadata = ('<meta name="robots" content="noindex,nofollow">'
+                '<meta name="referrer" content="no-referrer">'
+                '<meta http-equiv="Content-Security-Policy" content="' + escape(policy, quote=True) + '">')
+    shell = shell.replace("</title>", "</title>" + metadata, 1)
+    index = source / "index.html"
+    if not index.is_file():
+        raise ValueError("Build the private archive before integrating it")
+    pages = sorted((source / "authors").glob("author-*/index.html")) + [index]
+    for page in pages:
+        target = output / page.relative_to(source)
+        atomic_text(target, _in_main_shell(shell, page.read_text(encoding="utf-8")))
+    return len(pages)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, default=Path("data/follow_archive/archive.sqlite3"))
@@ -523,6 +557,11 @@ def main(argv: list[str] | None = None) -> int:
     sync.add_argument("--research-url", default="")
     render = commands.add_parser("build")
     render.add_argument("--research-url", "--funds-url", default="")
+    integrated = commands.add_parser("integrate")
+    integrated.add_argument("--output", type=Path, required=True)
+    integrated.add_argument("--tidewatch-home", type=Path, required=True)
+    integrated.add_argument("--main-origin", required=True)
+    integrated.add_argument("--taoguba-url", required=True)
     serve = commands.add_parser("serve")
     serve.add_argument("--port", type=int, default=8715)
     serve.add_argument("--tidewatch-dist", type=Path, help="Mount the private archive at /follow/ in a local main-site preview")
@@ -556,6 +595,8 @@ def main(argv: list[str] | None = None) -> int:
                 ingest(args.database, prepare(har, mapping))
         elif args.command == "build":
             print(build(args.database, args.site, research_url=args.research_url))
+        elif args.command == "integrate":
+            print(integrate_site(args.site, args.output, args.tidewatch_home, args.main_origin, args.taoguba_url))
         else:
             if not (args.site / "index.html").is_file():
                 raise ValueError("Build the archive before serving it")
