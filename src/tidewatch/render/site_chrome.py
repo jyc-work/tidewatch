@@ -24,7 +24,7 @@ SECTIONS = {
                ("/regulatory/", "异动监管", "Regulatory radar")),
     "themes": (("/sectors/", "题材与行业", "Themes and industries"),),
     "funds": (("/radar/", "资金雷达", "Capital radar"), ("/people/", "龙虎榜与席位", "Trading seats")),
-    "research": (("/follow/", "关注实盘", "Followed trading journals"),
+    "research": (("/follow/", "复利笔记", "Followed trading journals"),
                  ("/taoguba/", "淘股吧档案", "Taoguba archive")),
     "workbench": (("/workbench/", "工作台", "Workbench"), ("/reports/", "图报中心", "Report Studio")),
 }
@@ -144,7 +144,7 @@ def hub(home: str, path: str, prefix: str, english: bool, tgb: str, *, follow: s
     """Build an entry page with the home shell and only links to available features."""
     head = home[:re.search(r"</head>", home, re.I).end()]
     titles = {"/research/": ("研究", "Research"), "/workbench/": ("工作台", "Workbench"),
-              "/follow/": ("关注实盘", "Followed trading journals"), "/taoguba/": ("淘股吧档案", "Taoguba archive")}
+              "/follow/": ("复利笔记", "Followed trading journals"), "/taoguba/": ("淘股吧档案", "Taoguba archive")}
     title = titles[path][english]
     head = re.sub(r"<title>.*?</title>", f"<title>{title} · TideWatch</title>", head, count=1, flags=re.S)
     head = re.sub(r'<link\b[^>]*rel="(?:canonical|alternate)"[^>]*>', "", head)
@@ -183,7 +183,7 @@ def hub(home: str, path: str, prefix: str, english: bool, tgb: str, *, follow: s
     private_follow = follow.startswith("https://")
     only_archive = tgb.startswith("https://") and not private_follow
     destination = follow if private_follow else tgb if only_archive else site_url(prefix, "/follow/", english)
-    label = title if only_archive else ("Followed trading journals" if english else "关注实盘")
+    label = title if only_archive else ("Followed trading journals" if english else "复利笔记")
     refresh = f'<meta http-equiv="refresh" content="0;url={escape(destination, quote=True)}">'
     return (head.replace("</head>", refresh + "</head>", 1)
             + f'<body>{link(destination, label)}</body></html>')

@@ -139,8 +139,8 @@ class FollowArchiveTest(unittest.TestCase):
     def test_follow_is_a_research_module_with_optional_private_archive(self):
         shell = '<html><head></head><header class="site"><nav class="main site-nav"></nav></header></html>'
         target = "https://archive.example.test/follow/"
-        self.assertNotIn("关注实盘", adapt(shell, "/people/"))
-        self.assertIn('<a href="/follow/">关注实盘</a>', adapt(shell, "/research/"))
+        self.assertNotIn("复利笔记", adapt(shell, "/people/"))
+        self.assertIn('<a href="/follow/">复利笔记</a>', adapt(shell, "/research/"))
         self.assertIn('href="/follow/" class="active" aria-current="page"', hub(shell, "/follow/", "", False, ""))
         self.assertIn('<a href="/taoguba/">淘股吧档案</a>', hub(shell, "/follow/", "", False, ""))
         self.assertIn('href="/taoguba/" class="active" aria-current="page"',
@@ -173,7 +173,7 @@ class FollowArchiveTest(unittest.TestCase):
             authors = list((site / "authors").glob("*/index.html"))
             self.assertEqual(len(authors), 2)
             first = next(p.read_text(encoding="utf-8") for p in authors
-                         if "示例甲 · 关注实盘" in p.read_text(encoding="utf-8"))
+                         if "示例甲 · 复利笔记" in p.read_text(encoding="utf-8"))
             self.assertNotIn("示例乙", first)
             self.assertIn("2026-12-09 报单记录", first)
             self.assertIn("2026-12-09 16:00", first)

@@ -512,7 +512,7 @@ def integrate_site(source: Path, output: Path, home: Path, main_origin: str, tao
     shell = hub(home.read_text(encoding="utf-8"), "/follow/", "", False, taoguba_url)
     shell = re.sub(r'((?:href|src)=")(/(?!/))', lambda m: m[1] + main_origin + m[2], shell)
     subnav = ('<nav class="tw-subnav" aria-label="二级导航">'
-              + link("/follow/", "关注实盘", True)
+              + link("/follow/", "复利笔记", True)
               + link(taoguba_url, "淘股吧档案") + "</nav>")
     shell = SUBNAV.sub(lambda _: subnav, shell, count=1)
     policy = ("default-src 'none'; base-uri 'none'; img-src data:; "

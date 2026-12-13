@@ -1,8 +1,8 @@
 {% extends "layout.html" %}
 {% from "parts.html" import note_table, calendar, article %}
-{% block title %}{{ author.name }} · 关注实盘{% endblock %}
+{% block title %}{{ author.name }} · 复利笔记{% endblock %}
 {% block content %}
-<p class="meta"><a href="../../">关注实盘</a> / 博主页</p>
+<p class="meta"><a href="../../">复利笔记</a> / 博主页</p>
 <h1>{{ author.name }}</h1>
 {% if author.roster_name and author.roster_name != author.name %}<p class="meta">关注列表显示为 {{ author.roster_name }}</p>{% endif %}
 <p class="meta">复利号 {{ author.id }} · {{ author.contests|length }} 个已归档比赛 · {{ author.notes|length }} 篇帖子</p>
