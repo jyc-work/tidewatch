@@ -31,6 +31,7 @@
 </section>
 <section id="reports">
 <h2>全部帖子</h2>
-{% for note in author.notes %}{{ article(note, "#feed") }}{% else %}<p>暂无已归档帖子</p>{% endfor %}
+{% for note in author.notes %}{{ article(note, "#feed") }}{% else %}<p>{% if author.post_total == "0" %}已采集的来源帖子列表返回 0 篇。{% elif author.post_total %}来源列表显示 {{ author.post_total }} 篇，本地尚未归档。{% else %}尚未采集到这位博主的帖子。{% endif %}</p>{% endfor %}
+{% if author.missing_report_count %}<p class="meta">比赛日历另有 {{ author.missing_report_count }} 条报单引用，详情待归档。<a href="#feed">查看比赛收益日历</a></p>{% endif %}
 </section>
 {% endblock %}
