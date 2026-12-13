@@ -331,9 +331,9 @@ footer.site .disc { color: var(--text-2); margin-top: var(--sp-2); }
 /* ---------------- 表格排序 ---------------- */
 table.data th { cursor: pointer; }
 table.data th[data-nosort] { cursor: default; }
-table.data th[data-dir] { color: var(--text); }
+table.data th[aria-sort] { color: var(--text); }
 .sort-mark { color: var(--accent); font-size: var(--fs-2xs); margin-left: 2px; }
-table.data th[data-dir] .sort-mark { color: var(--selected-accent); }
+table.data th[aria-sort] .sort-mark { color: var(--selected-accent); }
 
 /* ---------------- 席位类型标签 ---------------- */
 .seat-tag {
@@ -894,4 +894,5 @@ header.site {
 .page-people .seat-toolbar, .seat-types {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
 .seat-toolbar select, .seat-types button {font:inherit; color:var(--text-2); background:var(--surface-raised); border:1px solid var(--line); border-radius:var(--r-m); padding:4px 8px}
 .seat-types button {cursor:pointer}
+.t-people .sort-mark:empty::before {content:"↕"; color:var(--muted)}
 .seat-types button[aria-pressed=true] {color:var(--selected-accent); border-color:currentColor}
