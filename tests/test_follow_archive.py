@@ -67,6 +67,48 @@ def test_capture_inbox_preserves_details_and_deduplicates_files(tmp_path, monkey
     assert "41%" in html and "800" in html
 
 
+def test_original_image_survives_later_detail_and_renders_as_an_asset(tmp_path, monkeypatch):
+    from io import BytesIO
+
+    from PIL import Image
+
+    from tidewatch import follow_images
+
+    buffer = BytesIO()
+    Image.new("RGB", (6, 9)).save(buffer, format="PNG")
+    image = buffer.getvalue()
+    uri = "data:image/png;base64," + base64.b64encode(image).decode()
+    database, site = tmp_path / "archive.sqlite3", tmp_path / "site"
+    initial = batch()
+    note = initial["notes"][0].copy()
+    ingest(database, initial)
+    image_patch = {"version": 1, "source": "fulibiji",
+        "notes": [note | {"screenshot": uri, "screenshot_original": "1"}],
+        "observed_at": "2026-12-12T10:00:00+08:00",
+    }
+    ingest(database, image_patch, screenshots_only=True)
+    update = initial | {"notes": [note | {"title": "更新后的报单"}],
+                        "observed_at": "2026-12-12T11:00:00+08:00"}
+    ingest(database, update)
+    html = build(database, site).read_text(encoding="utf-8")
+    filename = next((site / "screens").glob("*.png"))
+    assert filename.read_bytes() == image
+    assert "更新后的报单" in html and "data:image/" not in html
+    assert f'src="screens/{filename.name}"' in html
+    profile = next(page for page in (site / "authors").glob("*/index.html")
+                   if "更新后的报单" in page.read_text(encoding="utf-8"))
+    assert f'src="../../screens/{filename.name}"' in profile.read_text(encoding="utf-8")
+
+    payload = {"id": note["id"], "notebookDate": note["trade_date"],
+               "picture": ["https://fulicupdev.fulibiji.com.cn/test.png?x-oss-process=image%2Fresize"]}
+    monkeypatch.setattr(follow_images, "_responses", lambda _: [(0, follow_images.DETAIL, payload)])
+    assert follow_images._origin_urls({}, {note["id"]: note}) == {
+        note["id"]: ["https://fulicupdev.fulibiji.com.cn/test.png"],
+    }
+    payload["picture"][0] += "&signature=example"
+    assert not follow_images._origin_urls({}, {note["id"]: note})
+
+
 class FollowArchiveTest(unittest.TestCase):
     def test_chain_and_escaping(self):
         with tempfile.TemporaryDirectory() as root:

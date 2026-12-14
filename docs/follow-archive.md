@@ -41,6 +41,20 @@ tidewatch-follow sync-captures --research-url /follow/
 
 命令按文件内容去重，跳过最后修改距今不足一分钟的文件，保留抓包原件。校验通过的批次入库后更新本机站点。只含列表摘要的批次会保留已取得的详情正文和报单字段。失败的文件留在收件目录，下次可重试。定时任务可将输出追加到本机 `data/follow_archive/capture-sync.log`。
 
+### 回补原始报单截图
+
+`backfill-images` 从已归档的报单详情和个人帖子响应提取图片链接。下载仅访问已验证的 HTTPS 图片域名，移除已知的 CDN 缩放参数，并校验 PNG/JPEG 正文。已有的归档图会保留至原图校验通过。图片以内容哈希命名并单独存放，页面按需加载。
+
+```powershell
+python -m tidewatch.follow_archive backfill-images data/follow_archive/input data/follow_archive/inbox --report data/follow_archive/image-coverage.json
+```
+
+缺口清单中的 `detail_missing` 表示需要打开对应日期的报单详情，`download_failed` 表示已找到链接但下载或校验失败，可重试。完整抓包保存在私有数据目录，图片链接和登录信息不会进入发布文件。
+
+Windows 可用 `scripts/sync_follow_archive.ps1` 串联导入、补图和渲染。对于只打开了历史报单的增量抓包，可通过 `-IdentityCapture` 指定同一微信账号的已核对关注列表 SAZ。新增关注时重新采集关注列表和新博主主页。添加 `-FiddlerExecAction` 并指向 Classic 自带的 `ExecAction.exe` 可在 Fiddler 已运行时保存会话。该选项使用 Fiddler 的 `dump` 命令，先校验上一次的文件副本，新一批保存后由 Fiddler 清空会话列表。省略该选项时，脚本处理手动保存到收件目录的抓包。
+
+指定 `-NasHost`、`-NasDirectory`、`-MainOrigin` 和 `-TaogubaUrl` 时，脚本通过 SSH 发布，先写图片，再替换页面，旧页面保存在发布目录之外。
+
 ### 手动映射
 
 在 Fiddler Classic 选中自己有权限查看的相关会话，导出带响应正文的 HAR 1.2。原始抓包放在本机忽略目录中。下列命令只读文件，不请求小程序服务器：
@@ -78,4 +92,4 @@ tidewatch-follow build
 | `post_pages` | `author_id`、`page`、`total_pages`、`total_posts` | `source_reference` |
 | `coverage` | `author_id`、`trade_date`、`status` | |
 
-`screenshot` 支持人工核对过的 PNG 或 JPEG data URL，最大 5 MiB。日期覆盖状态支持 `observed`、`not_published`、`failed` 和 `unavailable`。每批每种自然键最多一条。导入保存允许字段的历史修订，旧批次不能覆盖较新的状态。原始 HAR 留在输入目录，构建只输出渲染好的 HTML。
+`screenshot` 支持人工核对过的 PNG 或 JPEG data URL，最大 5 MiB。日期覆盖状态支持 `observed`、`not_published`、`failed` 和 `unavailable`。每批每种自然键最多一条。导入保存允许字段的历史修订，旧批次不能覆盖较新的状态。原始 HAR 留在输入目录，构建输出渲染后的 HTML 和独立图片文件。

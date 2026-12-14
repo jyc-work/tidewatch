@@ -25,7 +25,7 @@
 {% endif %}
 {% endmacro %}
 
-{% macro article(note, profile_url) %}
+{% macro article(note, profile_url, image_prefix) %}
 <article id="{{ note.anchor }}">
   <h3>{{ note.title }}</h3>
   <p class="meta"><a href="{{ profile_url }}">{{ note.author.name }}</a> · 发布
@@ -39,8 +39,8 @@
     {% if note.cash_flow %}<div><dt>出入金</dt><dd>{{ note.cash_flow }}</dd></div>{% endif %}
   </dl>
   {% if note.body %}<div class="body">{{ note.body }}</div>{% endif %}
-  {% if note.screenshot %}<details class="snapshot"><summary>查看原始报单截图</summary>
-    <img src="{{ note.screenshot }}" alt="原始报单截图" loading="lazy"></details>{% endif %}
+  {% if note.image_paths %}<details class="snapshot"><summary>{{ "查看原始报单截图" if note.screenshot_original else "查看已归档报单截图" }}</summary>
+    {% for image in note.image_paths %}<img src="{{ image_prefix }}{{ image }}" alt="报单截图" loading="lazy">{% endfor %}</details>{% endif %}
   <details class="provenance"><summary>来源：复利笔记 · #{{ note.id }}</summary>
     首次观察 <time datetime="{{ note.first_seen_at }}">{{ note.first_seen_at|local_time }}</time>
     {% if note.source_reference %} · {{ note.source_reference }}{% endif %}

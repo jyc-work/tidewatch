@@ -171,9 +171,15 @@ def _published(value: str) -> str:
     return parsed.isoformat()
 
 
-def observed_batch(har: dict, observed_at: str) -> dict:
+def observed_batch(har: dict, observed_at: str, *, identity: dict | None = None) -> dict:
     """Join verified follow anchors to their authors' reports and contest calendars."""
     sessions = list(_responses(har, with_query=True))
+    if identity is not None:
+        # Reuse a full roster captured in the same account before a details-only batch.
+        anchors = [row for row in _responses(identity, with_query=True) if row[1] in {PROFILE, FOLLOWING}]
+        if not any(row[1] == FOLLOWING for row in sessions):
+            sessions = [row for row in anchors if row[1] == FOLLOWING] + sessions
+        sessions = [row for row in anchors if row[1] == PROFILE] + sessions
     feed_ids = set()
     profile_ids = {}
     profile_names = {}

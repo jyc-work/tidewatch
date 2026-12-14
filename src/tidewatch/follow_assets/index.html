@@ -33,6 +33,6 @@
 </section>
 <section id="reports">
 <h2>笔记与报单详情</h2>
-{% for note in notes %}{{ article(note, "authors/" ~ note.author.anchor ~ "/") }}{% endfor %}
+{% for note in notes %}{{ article(note, "authors/" ~ note.author.anchor ~ "/", image_prefix) }}{% endfor %}
 </section>
 {% endblock %}

@@ -17,6 +17,7 @@ from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import unquote, urlsplit
 from zipfile import BadZipFile
 
@@ -41,7 +42,7 @@ CREATE TABLE IF NOT EXISTS current_records (
 FIELDS = {
     "authors": ("id", "name", "roster_name"),
     "notes": ("id", "author_id", "published_at", "trade_date", "contest_id", "title", "body",
-              "daily_return", "net_assets", "position", "cash_flow", "screenshot", "source_reference"),
+              "daily_return", "net_assets", "position", "cash_flow", "screenshot", "screenshot_original", "screenshots_extra", "source_reference"),
     "calendar": ("author_id", "contest_id", "contest_name", "trade_date", "daily_return", "note_id",
                  "source_note_id", "source_reference"),
     "results": ("author_id", "contest_id", "contest_name", "trade_date", "rank", "group_count", "group_type",
@@ -64,7 +65,7 @@ def _required(record: dict, *names: str) -> None:
             raise ValueError(f"Missing or invalid {name}")
 
 
-def _validate_screenshot(uri: str) -> None:
+def _validate_screenshot(uri: str) -> bytes:
     signature = {"data:image/png;base64": b"\x89PNG\r\n\x1a\n", "data:image/jpeg;base64": b"\xff\xd8\xff"}
     mime, _, encoded = uri.partition(",")
     if mime not in signature or len(encoded) > 7_000_000:
@@ -75,6 +76,7 @@ def _validate_screenshot(uri: str) -> None:
         raise ValueError("Invalid screenshot encoding") from exc
     if len(raw) > 5 * 1024 * 1024 or not raw.startswith(signature[mime]):
         raise ValueError("Invalid screenshot image")
+    return raw
 
 
 def _record(kind: str, raw: dict) -> tuple[str, dict]:
@@ -96,6 +98,12 @@ def _record(kind: str, raw: dict) -> tuple[str, dict]:
         _time(values["published_at"])
         if values.get("screenshot"):
             _validate_screenshot(values["screenshot"])
+        if values.get("screenshots_extra"):
+            extras = json.loads(values["screenshots_extra"])
+            if not values.get("screenshot") or not isinstance(extras, list) or len(extras) > 15:
+                raise ValueError("Invalid additional screenshots")
+            for extra in extras:
+                _validate_screenshot(extra)
         return values["id"], values
     if kind == "post_pages":
         _required(values, "author_id", "page", "total_pages", "total_posts")
@@ -140,7 +148,7 @@ def _validate(records: dict) -> None:
             raise ValueError("Calendar link must match an imported note's author and trade date")
 
 
-def ingest(database: Path, batch: dict) -> None:
+def ingest(database: Path, batch: dict, *, screenshots_only: bool = False) -> None:
     if batch.get("version") != 1 or batch.get("source") != SOURCE:
         raise ValueError("Expected a version 1 fulibiji batch")
     observed_at = _time(batch.get("observed_at", ""))
@@ -167,8 +175,25 @@ def ingest(database: Path, batch: dict) -> None:
                            WHERE c.kind=? AND c.source_key=?""",
                         (kind, key),
                     ).fetchone()
-                    if current and observed_at >= current[1] and kind == "notes" and key in list_only_notes:
+                    if screenshots_only:
+                        if kind != "notes" or not current or not record.get("screenshot_original"):
+                            raise ValueError("Expected an original image for an existing report")
                         previous = json.loads(current[2])
+                        if (record["author_id"], record.get("trade_date")) != (previous["author_id"], previous.get("trade_date")):
+                            raise ValueError("Screenshot report identity changed")
+                        record = previous | {"screenshot": record["screenshot"], "screenshot_original": "1",
+                                             "screenshots_extra": record.get("screenshots_extra", "")}
+                    if current and kind == "notes" and observed_at >= current[1]:
+                        previous = json.loads(current[2])
+                        if (previous["author_id"] == record["author_id"] and previous.get("screenshot")
+                                and (not record.get("screenshot") or previous.get("screenshot_original")
+                                     and not record.get("screenshot_original"))):
+                            record["screenshot"] = previous["screenshot"]
+                            if previous.get("screenshot_original"):
+                                record["screenshot_original"] = previous["screenshot_original"]
+                            if previous.get("screenshots_extra"):
+                                record["screenshots_extra"] = previous["screenshots_extra"]
+                    if current and observed_at >= current[1] and kind == "notes" and key in list_only_notes:
                         for field in ("daily_return", "net_assets", "position", "cash_flow", "screenshot"):
                             if previous.get(field) and not record.get(field):
                                 record[field] = previous[field]
@@ -199,18 +224,22 @@ def ingest(database: Path, batch: dict) -> None:
             _validate(_read(db))
 
 
-def _load_fulibiji_capture(path: Path, observed_at: str) -> dict:
+def _load_fulibiji_capture(path: Path, observed_at: str, *, identity: dict | None = None, download_images: bool = False) -> dict:
     from .follow_capture import attach_saz_screenshots, observed_batch, read_saz
 
     is_saz = path.suffix.lower() == ".saz"
     har = read_saz(path) if is_saz else json.loads(path.read_text(encoding="utf-8-sig"))
-    batch = observed_batch(har, observed_at)
+    batch = observed_batch(har, observed_at, identity=identity)
     if is_saz:
         attach_saz_screenshots(path, har, batch)
+    if download_images:
+        from .follow_images import download_screenshots
+        download_screenshots(har, batch)
     return batch
 
 
-def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str) -> int:
+def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str,
+                  identity_capture: Path | None = None, download_images: bool = False) -> int:
     """Import complete files from a local inbox and rebuild the private site."""
     inbox = inbox.resolve()
     archive_root = database.resolve().parent
@@ -221,6 +250,12 @@ def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str)
                   and p.suffix.lower() in {".saz", ".har"}]
     pending = sorted((p.stat().st_mtime_ns, p) for p in data_paths
                      if time.time() - p.stat().st_mtime >= 60)
+    options = {}
+    if identity_capture:
+        from .follow_capture import read_saz
+        options["identity"] = read_saz(identity_capture)
+    if download_images:
+        options["download_images"] = True
     failed = False
     state_path = archive_root / "capture-sync.sqlite3"
     with closing(sqlite3.connect(state_path, timeout=15)) as state:
@@ -237,7 +272,7 @@ def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str)
                         continue
                     stamp = datetime.fromtimestamp(mtime // 1_000_000_000, timezone.utc).replace(
                         microsecond=mtime % 1_000_000_000 // 1000)
-                    batch = _load_fulibiji_capture(path, stamp.isoformat())
+                    batch = _load_fulibiji_capture(path, stamp.isoformat(), **options)
                     after = path.stat()
                     if before.st_mtime_ns != mtime or (before.st_size, mtime) != (after.st_size, after.st_mtime_ns):
                         continue
@@ -292,6 +327,20 @@ def _assets_text(value: str) -> str:
     return f"{number:,f}"
 
 
+def _store_image(path: Path, data: bytes) -> None:
+    if path.is_file() and path.read_bytes() == data:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        stream.write(data)
+    try:
+        temp.chmod(0o644)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def build(database: Path, site: Path, *, research_url: str = "") -> Path:
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         records = _read(db)
@@ -301,6 +350,14 @@ def build(database: Path, site: Path, *, research_url: str = "") -> Path:
     authors = {row["id"]: row | {"anchor": _anchor("author", row["id"])} for row in records["authors"]}
     notes = sorted(records["notes"], key=lambda row: _time(row["published_at"]), reverse=True)
     for row in notes:
+        row["image_paths"] = []
+        if row.get("screenshot"):
+            uris = [row["screenshot"]] + json.loads(row.get("screenshots_extra") or "[]")
+            for uri in uris:
+                image = _validate_screenshot(uri)
+                name = hashlib.sha256(image).hexdigest() + (".png" if uri.startswith("data:image/png") else ".jpeg")
+                _store_image(site / "screens" / name, image)
+                row["image_paths"].append("screens/" + name)
         row["anchor"] = _anchor("note", row["id"])
         row["author"] = authors[row["author_id"]]
         if not any(char.isalnum() for char in row["title"]):
@@ -382,8 +439,8 @@ def build(database: Path, site: Path, *, research_url: str = "") -> Path:
     profile = env.get_template("author.html")
     for author in authors.values():
         atomic_text(site / "authors" / author["anchor"] / "index.html",
-                    profile.render(author=author, research_url=research_url))
-    html = env.get_template("index.html").render(authors=authors.values(), notes=notes, research_url=research_url)
+                    profile.render(author=author, research_url=research_url, image_prefix="../../"))
+    html = env.get_template("index.html").render(authors=authors.values(), notes=notes, research_url=research_url, image_prefix="")
     target = site / "index.html"
     atomic_text(target, html)
     return target
@@ -457,6 +514,9 @@ class _TideWatchPreview(SimpleHTTPRequestHandler):
 
     def translate_path(self, path: str) -> str:
         route = urlsplit(path).path
+        image = re.fullmatch(r"/(?:en/)?follow/(screens/[a-f0-9]{64}\.(?:png|jpeg))", route)
+        if image:
+            return str(self.archive.parent / image[1])
         if self.taoguba_site and route.startswith("/taoguba/content/"):
             file = self._taoguba_asset(route)
             if file:
@@ -519,7 +579,7 @@ def integrate_site(source: Path, output: Path, home: Path, main_origin: str, tao
               + link("/follow/", "复利笔记", True)
               + link(taoguba_url, "淘股吧档案") + "</nav>")
     shell = SUBNAV.sub(lambda _: subnav, shell, count=1)
-    policy = ("default-src 'none'; base-uri 'none'; img-src data:; "
+    policy = ("default-src 'none'; base-uri 'none'; img-src 'self' data:; "
               f"style-src 'unsafe-inline' {main_origin}; script-src {main_origin}")
     metadata = ('<meta name="robots" content="noindex,nofollow">'
                 '<meta name="referrer" content="no-referrer">'
@@ -528,6 +588,9 @@ def integrate_site(source: Path, output: Path, home: Path, main_origin: str, tao
     index = source / "index.html"
     if not index.is_file():
         raise ValueError("Build the private archive before integrating it")
+    for image in sorted((source / "screens").glob("*")):
+        if image.is_file() and re.fullmatch(r"[a-f0-9]{64}\.(png|jpeg)", image.name):
+            _store_image(output / "screens" / image.name, image.read_bytes())
     pages = sorted((source / "authors").glob("author-*/index.html")) + [index]
     for page in pages:
         target = output / page.relative_to(source)
@@ -558,6 +621,11 @@ def main(argv: list[str] | None = None) -> int:
     sync = commands.add_parser("sync-captures")
     sync.add_argument("--inbox", type=Path, default=Path("data/follow_archive/inbox"))
     sync.add_argument("--research-url", default="")
+    sync.add_argument("--identity-capture", type=Path)
+    sync.add_argument("--download-images", action="store_true")
+    backfill = commands.add_parser("backfill-images")
+    backfill.add_argument("captures", type=Path, nargs="+")
+    backfill.add_argument("--report", type=Path, required=True)
     render = commands.add_parser("build")
     render.add_argument("--research-url", "--funds-url", default="")
     integrated = commands.add_parser("integrate")
@@ -585,7 +653,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "import-fulibiji":
             ingest(args.database, _load_fulibiji_capture(args.capture, args.observed_at))
         elif args.command == "sync-captures":
-            return sync_captures(args.inbox, args.database, args.site, research_url=args.research_url)
+            return sync_captures(args.inbox, args.database, args.site, research_url=args.research_url,
+                                 identity_capture=args.identity_capture, download_images=args.download_images)
+        elif args.command == "backfill-images":
+            from .follow_images import backfill_images
+            backfill_images(args.database, args.captures, args.report)
         elif args.command in ("inspect-har", "import-har", "inspect-saz", "import-saz"):
             from .follow_capture import inventory, prepare, read_saz
 
