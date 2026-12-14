@@ -39,7 +39,7 @@ tidewatch-follow build
 tidewatch-follow sync-captures --research-url /follow/
 ```
 
-命令按文件内容去重，跳过最后修改距今不足一分钟的文件，保留抓包原件。校验通过的批次入库后更新本机站点。只含列表摘要的批次会保留已取得的详情正文和报单字段。失败的文件留在收件目录，下次可重试。定时任务可将输出追加到本机 `data/follow_archive/capture-sync.log`。
+命令按文件内容去重，普通收件文件需静置一分钟，脚本原子写入且文件名带校验和的 Fiddler 抓包可立即导入。保留抓包原件，不含复利笔记有效响应的文件跳过。校验通过的批次入库后更新本机站点。只含列表摘要的批次会保留已取得的详情正文和报单字段。失败的文件留在收件目录，下次可重试。定时任务可将输出追加到本机 `data/follow_archive/capture-sync.log`。
 
 ### 回补原始报单截图
 

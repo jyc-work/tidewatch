@@ -171,9 +171,15 @@ def _published(value: str) -> str:
     return parsed.isoformat()
 
 
+class NoFulibijiResponses(ValueError):
+    """The capture has no successful response from an archive endpoint."""
+
+
 def observed_batch(har: dict, observed_at: str, *, identity: dict | None = None) -> dict:
     """Join verified follow anchors to their authors' reports and contest calendars."""
     sessions = list(_responses(har, with_query=True))
+    if not sessions:
+        raise NoFulibijiResponses("No successful Fulibiji archive response in this capture")
     if identity is not None:
         # Reuse a full roster captured in the same account before a details-only batch.
         anchors = [row for row in _responses(identity, with_query=True) if row[1] in {PROFILE, FOLLOWING}]

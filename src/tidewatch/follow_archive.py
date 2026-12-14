@@ -249,10 +249,12 @@ def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str,
     data_paths = [p for p in inbox.iterdir() if p.is_file() and not p.is_symlink()
                   and p.suffix.lower() in {".saz", ".har"}]
     pending = sorted((p.stat().st_mtime_ns, p) for p in data_paths
-                     if time.time() - p.stat().st_mtime >= 60)
+                     if re.fullmatch(r"fiddler-[0-9a-f]{64}\.saz", p.name)
+                     or time.time() - p.stat().st_mtime >= 60)
+    from .follow_capture import NoFulibijiResponses, read_saz
+
     options = {}
     if identity_capture:
-        from .follow_capture import read_saz
         options["identity"] = read_saz(identity_capture)
     if download_images:
         options["download_images"] = True
@@ -263,18 +265,29 @@ def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str,
             state.execute("BEGIN IMMEDIATE")
             state.execute("CREATE TABLE IF NOT EXISTS imported (digest TEXT PRIMARY KEY)")
             imported = set()
+            skipped = set()
             for mtime, path in pending:
                 try:
                     before = path.stat()
                     with path.open("rb") as stream:
                         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                    if digest in imported or state.execute("SELECT 1 FROM imported WHERE digest=?", (digest,)).fetchone():
+                    exported = re.fullmatch(r"fiddler-([0-9a-f]{64})\.saz", path.name)
+                    if exported and exported[1] != digest:
+                        raise ValueError("Capture contents do not match the export checksum")
+                    if digest in imported or digest in skipped or state.execute("SELECT 1 FROM imported WHERE digest=?", (digest,)).fetchone():
                         continue
                     stamp = datetime.fromtimestamp(mtime // 1_000_000_000, timezone.utc).replace(
                         microsecond=mtime % 1_000_000_000 // 1000)
-                    batch = _load_fulibiji_capture(path, stamp.isoformat(), **options)
+                    try:
+                        batch = _load_fulibiji_capture(path, stamp.isoformat(), **options)
+                    except NoFulibijiResponses:
+                        batch = None
                     after = path.stat()
                     if before.st_mtime_ns != mtime or (before.st_size, mtime) != (after.st_size, after.st_mtime_ns):
+                        continue
+                    if batch is None:
+                        skipped.add(digest)
+                        print(f"Skipped capture without Fulibiji responses: {path.name}")
                         continue
                     ingest(database, batch)
                     imported.add(digest)
@@ -283,8 +296,9 @@ def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str,
                     print(f"Capture could not be imported: {path.name} ({type(exc).__name__})")
             if imported:
                 build(database, site, research_url=research_url)
-                state.executemany("INSERT OR IGNORE INTO imported VALUES (?)", ((key,) for key in imported))
                 print(f"Imported and rendered {len(imported)} capture file(s)")
+            state.executemany("INSERT OR IGNORE INTO imported VALUES (?)",
+                              ((key,) for key in imported | skipped))
     return int(failed)
 
 

@@ -67,6 +67,28 @@ def test_capture_inbox_preserves_details_and_deduplicates_files(tmp_path, monkey
     assert "41%" in html and "800" in html
 
 
+def test_atomic_capture_without_fulibiji_responses_is_skipped(tmp_path, capsys):
+    from hashlib import sha256
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    database, site = tmp_path / "archive.sqlite3", tmp_path / "site"
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    raw = BytesIO()
+    with ZipFile(raw, "w"):
+        pass
+    data = raw.getvalue()
+    capture = inbox / f"fiddler-{sha256(data).hexdigest()}.saz"
+    capture.write_bytes(data)
+    assert sync_captures(inbox, database, site, research_url="/follow/", identity_capture=capture) == 0
+    assert "Skipped capture without Fulibiji responses" in capsys.readouterr().out
+    assert not database.exists()
+    assert not site.exists()
+    assert sync_captures(inbox, database, site, research_url="/follow/", identity_capture=capture) == 0
+    assert not capsys.readouterr().out
+
+
 def test_original_image_survives_later_detail_and_renders_as_an_asset(tmp_path, monkeypatch):
     from io import BytesIO
 
