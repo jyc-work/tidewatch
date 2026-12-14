@@ -139,7 +139,9 @@ def backfill_images(database: Path, paths: list[Path], report: Path) -> None:
     coverage = []
     for author_id, day, key in sorted(targets):
         note = notes.get(key)
-        if key in pending and key not in updated_keys:
+        if note and (note["author_id"] != author_id or note.get("trade_date", "") != day):
+            status = "reference_mismatch"
+        elif key in pending and key not in updated_keys:
             status = "download_failed"
         elif note and note.get("screenshot_original"):
             status = "original"

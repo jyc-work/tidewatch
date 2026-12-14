@@ -134,6 +134,13 @@ def _read(db: sqlite3.Connection) -> dict:
     return records
 
 
+def _calendar_note(row: dict, notes: dict) -> dict | None:
+    note = notes.get(row.get("note_id") or row.get("source_note_id"))
+    if note and note["author_id"] == row["author_id"] and note.get("trade_date") == row["trade_date"]:
+        return note
+    return None
+
+
 def _validate(records: dict) -> None:
     authors = {row["id"] for row in records["authors"]}
     notes = {row["id"]: row for row in records["notes"]}
@@ -142,9 +149,7 @@ def _validate(records: dict) -> None:
             if row["author_id"] not in authors:
                 raise ValueError(f"{kind} references an unknown author")
     for row in records["calendar"]:
-        note = notes.get(row.get("note_id") or row.get("source_note_id"))
-        if (row.get("note_id") and not note) or (
-                note and (note["author_id"] != row["author_id"] or note.get("trade_date") != row["trade_date"])):
+        if row.get("note_id") and not _calendar_note(row, notes):
             raise ValueError("Calendar link must match an imported note's author and trade date")
 
 
@@ -381,7 +386,7 @@ def build(database: Path, site: Path, *, research_url: str = "") -> Path:
     by_note = {row["id"]: row for row in notes}
     for author in authors.values():
         author["calendar"] = sorted(
-            (row | {"note": by_note.get(row.get("note_id") or row.get("source_note_id"))}
+            (row | {"note": _calendar_note(row, by_note)}
              for row in records["calendar"]
              if row["author_id"] == author["id"]),
             key=lambda row: (row["contest_id"], row["trade_date"]),

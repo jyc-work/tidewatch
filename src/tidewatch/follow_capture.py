@@ -300,9 +300,7 @@ def observed_batch(har: dict, observed_at: str, *, identity: dict | None = None)
             day = point["holdDate"]
             note_id = str(point.get("notebookId") or "")
             note = notes.get(note_id)
-            if note and (note["author_id"] != author or note["trade_date"] != day):
-                raise ValueError("Source calendar points to a report for a different author or date")
-            if note:
+            if note and note["author_id"] == author and note["trade_date"] == day:
                 note["daily_return"] = note["daily_return"] or rate
             days.append({
                 "author_id": author, "contest_id": contest, "contest_name": contest_names.get(contest, f"S{contest}"),

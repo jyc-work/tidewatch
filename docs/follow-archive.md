@@ -49,7 +49,7 @@ tidewatch-follow sync-captures --research-url /follow/
 python -m tidewatch.follow_archive backfill-images data/follow_archive/input data/follow_archive/inbox --report data/follow_archive/image-coverage.json
 ```
 
-缺口清单中的 `detail_missing` 表示需要打开对应日期的报单详情，`download_failed` 表示已找到链接但下载或校验失败，可重试。完整抓包保存在私有数据目录，图片链接和登录信息不会进入发布文件。
+缺口清单中的 `detail_missing` 表示需要打开对应日期的报单详情，`download_failed` 表示已找到链接但下载或校验失败，可重试。reference_mismatch 表示源站日历引用与报单的作者或交易日对不上，两条记录分别保留。完整抓包保存在私有数据目录，图片链接和登录信息不会进入发布文件。
 
 Windows 可用 `scripts/sync_follow_archive.ps1` 串联导入、补图和渲染。对于只打开了历史报单的增量抓包，可通过 `-IdentityCapture` 指定同一微信账号的已核对关注列表 SAZ。新增关注时重新采集关注列表和新博主主页。添加 `-FiddlerExecAction` 并指向 Classic 自带的 `ExecAction.exe` 可在 Fiddler 已运行时保存会话。该选项使用 Fiddler 的 `dump` 命令，先校验上一次的文件副本，新一批保存后由 Fiddler 清空会话列表。省略该选项时，脚本处理手动保存到收件目录的抓包。
 

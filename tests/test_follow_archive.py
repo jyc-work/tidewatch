@@ -176,6 +176,19 @@ class FollowArchiveTest(unittest.TestCase):
                         "observed_at": "2026-12-13T09:00:00+08:00", "notes": [later_note]})
             self.assertNotIn("仅有收益数据", build(db, site).read_text(encoding="utf-8"))
 
+    def test_mismatched_source_reference_preserves_report_and_calendar(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            initial = batch()
+            candidate = initial["notes"][1]
+            point = initial["calendar"][0]
+            del point["note_id"]
+            point["source_note_id"] = candidate["id"]
+            ingest(root / "archive.sqlite3", initial)
+            output = build(root / "archive.sqlite3", root / "site").read_text(encoding="utf-8")
+            self.assertIn("仅有收益数据", output)
+            self.assertIn(candidate["title"], output)
+
     def test_private_archive_keeps_shared_navigation(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
