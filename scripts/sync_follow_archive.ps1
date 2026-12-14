@@ -91,7 +91,7 @@ try {
         $output = Join-Path $stage 'follow'
         Invoke-WebRequest -Uri $MainOrigin -OutFile $shellFile
         Invoke-FollowCommand integrate --output $output --tidewatch-home $shellFile --main-origin $MainOrigin --taoguba-url $TaogubaUrl
-        & python (Join-Path $repo 'scripts/publish_follow_archive.py') $output --host $NasHost --root $NasDirectory
+        & python (Join-Path $repo 'scripts/publish_follow_archive.py') $output --host $NasHost --root $NasDirectory --receipt (Join-Path $stage "receipt.txt")
         if ($LASTEXITCODE -ne 0) { throw "NAS publish failed ($LASTEXITCODE)" }
     }
     if ($importExitCode -ne 0) { throw "One or more captures could not be imported. Inspect the output above." }

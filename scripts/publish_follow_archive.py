@@ -1,6 +1,7 @@
 """Publish rendered private archive files through SSH."""
 import argparse
 import base64
+import hashlib
 import re
 import shlex
 import subprocess
@@ -74,6 +75,7 @@ def main():
     parser.add_argument("site", type=Path)
     parser.add_argument("--host", required=True)
     parser.add_argument("--root", required=True)
+    parser.add_argument("--receipt", type=Path)
     args = parser.parse_args()
     if not (args.site / "index.html").is_file():
         parser.error("Build and integrate the private archive before publishing")
@@ -82,18 +84,29 @@ def main():
     encoded = base64.b64encode(REMOTE_PUBLISH.encode()).decode()
     command = shlex.join(["python3", "-c", f"import base64; exec(base64.b64decode({encoded!r}))",
                           args.root, PAGE, IMAGE])
+    files = {}
+    digest = hashlib.sha256(f"{args.host}/{args.root}".encode())
+    for path in sorted(args.site.rglob("*")):
+        name = path.relative_to(args.site).as_posix()
+        if path.is_file() and not path.is_symlink() and (re.fullmatch(IMAGE, name) or re.fullmatch(PAGE, name)):
+            files[name] = path
+            digest.update(name.encode() + b"\n")
+            if re.fullmatch(PAGE, name):
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+    signature = digest.hexdigest()
+    if args.receipt and args.receipt.is_file() and args.receipt.read_text().strip() == signature:
+        print("No changes to publish")
+        return
     with TemporaryFile() as bundle:
         with ZipFile(bundle, "w") as package:
-            for path in args.site.rglob("*"):
-                name = path.relative_to(args.site).as_posix()
-                if path.is_file() and not path.is_symlink():
-                    if re.fullmatch(IMAGE, name):
-                        package.write(path, name)
-                    elif re.fullmatch(PAGE, name):
-                        package.write(path, name, compress_type=ZIP_DEFLATED)
+            for name, path in files.items():
+                package.write(path, name, compress_type=ZIP_DEFLATED if re.fullmatch(PAGE, name) else None)
         bundle.seek(0)
         subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
                         args.host, command], stdin=bundle, check=True)
+    if args.receipt:
+        from tidewatch.render.site_chrome import atomic_text
+        atomic_text(args.receipt, signature + "\n")
 
 
 if __name__ == "__main__":
