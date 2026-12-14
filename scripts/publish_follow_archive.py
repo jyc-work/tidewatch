@@ -12,6 +12,23 @@ from zipfile import ZIP_DEFLATED, ZipFile
 PAGE = r"(?:authors/author-[0-9a-f]{24}/)?index\.html"
 IMAGE = r"screens/[0-9a-f]{64}\.(?:png|jpeg)"
 
+REMOTE_IMAGES = """
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1]).resolve(strict=True)
+if root.name != 'follow' or not root.is_dir():
+    raise ValueError('Expected an existing private follow directory')
+for path in (root / 'screens').glob('*'):
+    name = path.relative_to(root).as_posix()
+    if (re.fullmatch(sys.argv[2], name) and path.is_file() and not path.is_symlink()
+            and path.resolve().is_relative_to(root)
+            and hashlib.sha256(path.read_bytes()).hexdigest() == path.stem):
+        print(name)
+"""
+
 REMOTE_PUBLISH = """
 import hashlib
 import os
@@ -97,13 +114,17 @@ def main():
     if args.receipt and args.receipt.is_file() and args.receipt.read_text().strip() == signature:
         print("No changes to publish")
         return
+    ssh = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", args.host]
+    inventory = shlex.join(["python3", "-c", REMOTE_IMAGES, args.root, IMAGE])
+    existing_images = set(subprocess.check_output([*ssh, inventory], text=True, timeout=60).splitlines())
     with TemporaryFile() as bundle:
         with ZipFile(bundle, "w") as package:
             for name, path in files.items():
+                if name in existing_images and re.fullmatch(IMAGE, name):
+                    continue
                 package.write(path, name, compress_type=ZIP_DEFLATED if re.fullmatch(PAGE, name) else None)
         bundle.seek(0)
-        subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                        args.host, command], stdin=bundle, check=True)
+        subprocess.run([*ssh, command], stdin=bundle, check=True)
     if args.receipt:
         from tidewatch.render.site_chrome import atomic_text
         atomic_text(args.receipt, signature + "\n")
