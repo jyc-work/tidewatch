@@ -244,7 +244,8 @@ def _load_fulibiji_capture(path: Path, observed_at: str, *, identity: dict | Non
 
 
 def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str,
-                  identity_capture: Path | None = None, download_images: bool = False) -> int:
+                  identity_capture: Path | None = None, download_images: bool = False,
+                  defer_build: bool = False) -> int:
     """Import complete files from a local inbox and rebuild the private site."""
     inbox = inbox.resolve()
     archive_root = database.resolve().parent
@@ -294,12 +295,15 @@ def sync_captures(inbox: Path, database: Path, site: Path, *, research_url: str,
                         skipped.add(digest)
                         print(f"Skipped capture without Fulibiji responses: {path.name}")
                         continue
+                    if defer_build:
+                        # Persist before committing, so a failed publish is retried even after deduplication.
+                        (archive_root / "follow-build.pending").touch()
                     ingest(database, batch)
                     imported.add(digest)
                 except (OSError, ValueError, KeyError, TypeError, RuntimeError, BadZipFile) as exc:
                     failed = True
                     print(f"Capture could not be imported: {path.name} ({type(exc).__name__})")
-            if imported:
+            if imported and not defer_build:
                 build(database, site, research_url=research_url)
                 print(f"Imported and rendered {len(imported)} capture file(s)")
             state.executemany("INSERT OR IGNORE INTO imported VALUES (?)",
@@ -641,6 +645,7 @@ def main(argv: list[str] | None = None) -> int:
     sync.add_argument("--inbox", type=Path, default=Path("data/follow_archive/inbox"))
     sync.add_argument("--research-url", default="")
     sync.add_argument("--identity-capture", type=Path)
+    sync.add_argument("--defer-build", action="store_true")
     sync.add_argument("--download-images", action="store_true")
     backfill = commands.add_parser("backfill-images")
     backfill.add_argument("captures", type=Path, nargs="+")
@@ -673,7 +678,8 @@ def main(argv: list[str] | None = None) -> int:
             ingest(args.database, _load_fulibiji_capture(args.capture, args.observed_at))
         elif args.command == "sync-captures":
             return sync_captures(args.inbox, args.database, args.site, research_url=args.research_url,
-                                 identity_capture=args.identity_capture, download_images=args.download_images)
+                                 identity_capture=args.identity_capture, download_images=args.download_images,
+                                 defer_build=args.defer_build)
         elif args.command == "backfill-images":
             from .follow_images import backfill_images
             backfill_images(args.database, args.captures, args.report)

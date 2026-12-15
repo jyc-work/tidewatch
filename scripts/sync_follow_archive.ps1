@@ -77,8 +77,18 @@ try {
     }
     $syncOptions = @()
     if ($IdentityCapture) { $syncOptions = @('--identity-capture', $IdentityCapture) }
-    & python -m tidewatch.follow_archive --database (Join-Path $archive 'archive.sqlite3') --site $site sync-captures @syncOptions
+    & python -m tidewatch.follow_archive --database (Join-Path $archive 'archive.sqlite3') --site $site sync-captures --defer-build @syncOptions
     $importExitCode = $LASTEXITCODE
+    $dirty = Join-Path $archive 'follow-build.pending'
+    $receipt = Join-Path $archive 'nas-publish/receipt.txt'
+    $last = Get-Item -LiteralPath $coverage -ErrorAction SilentlyContinue
+    if ($importExitCode -eq 0 -and $last -and $last.LastWriteTime -gt (Get-Date).AddHours(-12) -and
+        !(Test-Path -LiteralPath $dirty) -and (Test-Path -LiteralPath (Join-Path $site 'index.html')) -and
+        (!$NasHost -or (Test-Path -LiteralPath $receipt)) -and
+        !(Select-String -LiteralPath $coverage -SimpleMatch 'download_failed' -Quiet)) {
+        Write-Output 'No new reports. Skipping full image scan and rendering.'
+        return
+    }
     Invoke-FollowCommand backfill-images (Join-Path $archive 'input') $inbox --report $coverage
     Invoke-FollowCommand build
     if ($NasHost) {
@@ -93,6 +103,9 @@ try {
         Invoke-FollowCommand integrate --output $output --tidewatch-home $shellFile --main-origin $MainOrigin --taoguba-url $TaogubaUrl
         & python (Join-Path $repo 'scripts/publish_follow_archive.py') $output --host $NasHost --root $NasDirectory --receipt (Join-Path $stage "receipt.txt")
         if ($LASTEXITCODE -ne 0) { throw "NAS publish failed ($LASTEXITCODE)" }
+    }
+    if ($NasHost -and $importExitCode -eq 0 -and (Test-Path -LiteralPath $dirty)) {
+        Move-Item -LiteralPath $dirty -Destination (Join-Path $archive 'follow-build.done') -Force
     }
     if ($importExitCode -ne 0) { throw "One or more captures could not be imported. Inspect the output above." }
 } finally {

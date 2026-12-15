@@ -327,3 +327,18 @@ class FollowArchiveTest(unittest.TestCase):
             anchor = re.search(r'<article id="(note-[a-f0-9]+)"', html)[1]
             self.assertEqual(html.count(f'href="#{anchor}"'), 2)
             self.assertIn("-0.67%", html)
+
+
+def test_defer_capture_build_keeps_pending_until_publish(tmp_path, monkeypatch):
+    database, site = tmp_path / "archive.sqlite3", tmp_path / "site"
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    capture = inbox / "reports.saz"
+    capture.write_bytes(b"test")
+    os.utime(capture, (1797080000, 1797080000))
+    monkeypatch.setattr("tidewatch.follow_archive._load_fulibiji_capture",
+                        lambda path, observed_at: batch())
+    for _ in range(2):
+        assert sync_captures(inbox, database, site, research_url="/follow/", defer_build=True) == 0
+        assert database.exists() and not site.exists()
+        assert (tmp_path / "follow-build.pending").is_file()
