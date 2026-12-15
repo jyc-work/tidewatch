@@ -35,6 +35,11 @@
     [...data.coverage].reverse().map(x=>[escape(x.date),x.up,x.failed,x.down,x.first,x.measured,x.t2,x.excluded]));
   $("gaps").textContent=Object.entries(labels).map(([k,v])=>v+" "+data.rows.filter(x=>x.status===k).length).join(" · ");
   if(data.missingDays?.length)$("gaps").textContent+="　缺少收盘池 "+data.missingDays.join("、");
+  for(const r of data.rows.filter(x=>!["pending","ok"].includes(x.status))){
+    const note=document.createElement("p");
+    note.textContent=[r.date,r.code,r.name,labels[r.status]].join(" · ");
+    $("coverage").append(note);
+  }
   function view(id){
     document.querySelectorAll(".tw-lab [data-view]").forEach(b=>{
       b.setAttribute("aria-pressed",String(id===b.dataset.view));

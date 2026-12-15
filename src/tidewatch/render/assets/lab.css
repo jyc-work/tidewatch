@@ -16,6 +16,7 @@
 .tw-lab form,.tw-lab #metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px 0;border-block:1px solid var(--line-soft)}
 .tw-lab form{align-items:end}
 .tw-lab form .lab-more{display:contents}
+.tw-lab form .lab-more[open]::details-content{display:contents}
 .tw-lab .lab-more summary{display:none}
 @media(max-width:620px){
   .tw-lab form .lab-more{display:block;grid-column:1/-1;padding:0;border:0}
