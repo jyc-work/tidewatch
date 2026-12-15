@@ -1,0 +1,46 @@
+<main class="tw-lab">
+  <div class="lab-head"><h1>策略实验室</h1><span id="lab-version"></span></div>
+  <nav aria-label="实验室视图" class="lab-nav">
+    <button data-view="study" aria-pressed="true">条件收益</button>
+    <button data-view="coverage">数据覆盖</button>
+    <button data-view="library">实验库</button>
+  </nav>
+  <section id="study">
+    <div class="lab-head"><h2>连板次日表现</h2><span>沪深主板 · 已排除 ST、*ST · 收盘研究</span></div>
+    <form id="lab-form">
+      <label>起始日<input name="start" type="date" required></label>
+      <label>截止日<input name="end" type="date" required></label>
+      <label>板序<select name="board"><option value="">全部板序</option><option value="1">首板</option><option value="2">二板</option><option value="3">三板</option><option value="4">四板及以上</option></select></label>
+      <label>首封时间<select name="early"><option value="">不限</option><option value="1">10:00 前</option><option value="0">10:00 起</option></select></label>
+      <details class="lab-more"><summary>更多筛选 · 炸板、情绪与换手率</summary>
+      <label>炸板次数上限<input type="number" min="0" name="breaks" placeholder="不限"></label>
+      <label>涨停家数下限<input type="number" min="0" name="up" placeholder="不限"></label>
+      <label>跌停家数上限<input type="number" min="0" name="down" placeholder="不限"></label>
+      <label>封板率下限 (%)<input type="number" min="0" max="100" step="any" name="rate" placeholder="不限"></label>
+      <label>换手率下限 (%)<input type="number" min="0" step="any" name="minTurn" placeholder="不限"></label>
+      <label>换手率上限 (%)<input type="number" min="0" step="any" name="maxTurn" placeholder="不限"></label>
+      </details>
+      <label>分组对比<select name="axis"><option value="board">板序 × 涨停家数</option><option value="time">首封 × 封板率</option><option value="only">首封时间</option></select></label>
+      <div class="lab-actions"><button class="lab-run">运行</button><button type="button" id="clear">重置</button></div>
+    </form>
+    <p role="status" id="notice"></p>
+    <div id="output">
+      <div id="metrics"></div>
+      <div class="lab-head"><h2>样本对照</h2><button id="save">保存实验</button></div>
+      <div id="compare" class="lab-scroll"></div>
+      <div class="lab-head"><h2 id="grid-title"></h2><span>平均开盘溢价 · 点选查看明细</span></div>
+      <div id="matrix" class="lab-scroll"></div>
+      <p id="contrast"></p>
+      <div class="lab-head"><h2 id="detail-title">样本明细</h2><div class="lab-actions"><button id="all">全部命中</button><button id="csv">导出 CSV</button><button id="config">配置 JSON</button></div></div>
+      <div id="detail" class="lab-scroll"></div>
+      <div class="lab-actions" id="pager"><button id="prev">上一页</button><span id="position"></span><button id="next">下一页</button></div>
+    </div>
+    <details><summary>统计口径与限制</summary>
+      <p>东财收盘股池按当日简称剔除风险警示股及退市整理股，按板序归组。首封时间和炸板次数取自股池。情绪指标在个股筛选前计算。未逐条核验历史公告。</p>
+      <p>次日开盘、收盘、最低及第二日开盘均相对事件日收盘价。晋级要求次日收盘涨停且板序加一。胜率为开盘溢价大于零的比例，P05 为第 5 百分位。按事件等权，差值按百分点显示。</p>
+      <p>交易日参照上证指数日线。停牌、缺价、价格冲突或缺次日股池的样本不计入均值。未独立校验全部除权事件。仅供回顾性探索，未模拟成交、成本或组合收益。</p>
+    </details>
+  </section>
+  <section id="coverage" hidden><h2>数据覆盖</h2><p>东方财富收盘雷达 · 新浪日线。按交易日列出研究范围内的有效记录。排除数含其他板块及风险警示股。</p><div class="lab-scroll" id="days"></div><p id="gaps"></p></section>
+  <section id="library" hidden><h2>实验库</h2><p>保存在当前浏览器。复用条件时使用当前快照，保留原结果供核对。</p><div id="saved"></div></section>
+</main>

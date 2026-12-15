@@ -25,7 +25,8 @@ SECTIONS = {
     "themes": (("/sectors/", "题材与行业", "Themes and industries"),),
     "funds": (("/radar/", "资金雷达", "Capital radar"), ("/people/", "龙虎榜与席位", "Trading seats")),
     "research": (("/follow/", "复利笔记", "Followed trading journals"),
-                 ("/taoguba/", "淘股吧档案", "Taoguba archive")),
+                 ("/taoguba/", "淘股吧档案", "Taoguba archive"),
+                 ("/research/lab/", "策略实验室", "Strategy Lab")),
     "workbench": (("/workbench/", "工作台", "Workbench"), ("/reports/", "图报中心", "Report Studio")),
 }
 HEADER = re.compile(r'<header class="site"[^>]*>.*?</header>', re.S)
@@ -74,6 +75,7 @@ def adapt(html: str, path: str, prefix: str = "", *, english: bool = False, tgb:
         link(site_url(prefix, target, english), en if english else zh,
              path == target or (target != "/" and path.startswith(target)), location=path != target)
         for target, zh, en in SECTIONS[group]
+        if target != "/research/lab/" or path.startswith("/research/lab/")
     ]
     if len(secondary_links) > 1:
         second = "Section" if english else "二级导航"

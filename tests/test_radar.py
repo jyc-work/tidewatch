@@ -131,7 +131,7 @@ class TestRadar(unittest.TestCase):
         self.assertIn('<time datetime="2026-09-30">2026-09-30</time>', html)
         self.assertIn("首封", html)
         self.assertIn("10:12:01", html)
-        self.assertIn("封单额（亿元）", html)
+        self.assertIn("<th>封单额(亿)</th>", html)
         self.assertIn("断板观察池", html)
         self.assertEqual(html.count("data-pagination"), 6)
         self.assertIn("交易日期", html)

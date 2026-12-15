@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "hypothesis_id": "H-001",
+  "snapshot_id": "<PUBLIC_SNAPSHOT_ID>",
+  "mode": "close_study",
+  "cutoff": "T_POST_CLOSE",
+  "universe": "CN_MAIN_NON_ST",
+  "start": "<COVERAGE_START>",
+  "end": "<MATURE_END>",
+  "boards": [
+    1
+  ],
+  "filters": [],
+  "axes": [
+    {
+      "field": "first_seal_minute",
+      "offset": 0,
+      "edges": [
+        "10:00"
+      ]
+    }
+  ],
+  "primary_metric": "open_gap",
+  "metrics": [
+    "open_gap",
+    "close_change",
+    "promotion_rate",
+    "positive_rate",
+    "p05",
+    "low_change"
+  ],
+  "inference": {
+    "method": "session_block_bootstrap",
+    "block_sessions": 5,
+    "replicates": 2000,
+    "seed": 1215
+  },
+  "purpose": "explore"
+}
