@@ -21,7 +21,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tidewatch = ["holidays_cn.json", "assets/*", "report_assets/*", "research_assets/*", "regulatory_assets/*", "follow_assets/*", "render/assets/style.css", "render/assets/theme.js", "render/assets/site-ia.*"]
+tidewatch = ["holidays_cn.json", "assets/*", "report_assets/*", "research_assets/*", "regulatory_assets/*", "follow_assets/*", "render/assets/*.css", "render/assets/*.js", "render/templates/*.html", "render/locales/*.yaml"]
 
 [project.scripts]
 tidewatch = "tidewatch.cli:main"
@@ -33,3 +33,6 @@ tidewatch-follow = "tidewatch.follow_archive:main"
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 addopts = ["--ignore-glob=*.sync-conflict-*.py"]
+
+[tool.setuptools.exclude-package-data]
+tidewatch = ["**/*.sync-conflict-*", "render/*/*.sync-conflict-*"]

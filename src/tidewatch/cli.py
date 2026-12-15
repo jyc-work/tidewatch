@@ -33,6 +33,7 @@ def _build(args) -> tuple[Store, HttpClient, dict]:
         timeout=fetch.get("timeout", 15),
         daily_max_requests=fetch.get("daily_max_requests", 600),
         raw_dir=resolve(paths.get("raw", "data/raw")),
+        daily_cache=None if getattr(args,"force",False) else resolve("data/daily-cache"),
         use_cache=getattr(args, "use_cache", False),
     )
     return store, http, cfg
@@ -85,7 +86,7 @@ def cmd_run(args) -> int:
                 syms.append(f"sector:{sc}")
             for (sc,) in store.conn.execute(
                     "SELECT stock_code FROM stock_daily WHERE trade_date=? "
-                    "ORDER BY COALESCE(amount,0) DESC LIMIT ?",
+                    "ORDER BY COALESCE(amount,0) DESC, stock_code LIMIT ?",
                     (target, args.kline_limit)):
                 syms.append(f"stock:{sc}")
         print(f"stage=kline symbols={len(syms)} days={args.kline_days}")
@@ -243,6 +244,22 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--dir", default="dist")
     g.set_defaults(func=cmd_pages)
 
+    from .operations import command
+    audit = sub.add_parser("audit-close")
+    audit.add_argument("--date",required=True)
+    audit.add_argument("--format",choices=["json"],default="json")
+    audit.set_defaults(func=command)
+    rollback = sub.add_parser("rollback-release")
+    rollback.add_argument("--revision",required=True)
+    rollback.set_defaults(func=command)
+    plan = sub.add_parser("publish-plan")
+    plan.add_argument("--stage",default="dist.new")
+    plan.add_argument("--live",default="dist")
+    plan.set_defaults(func=command)
+    sync = sub.add_parser("sync-close")
+    sync.add_argument("--apply",action="store_true")
+    sync.set_defaults(func=command)
+    sub.add_parser("monitor").set_defaults(func=command)
     args = p.parse_args(argv)
     return args.func(args)
 

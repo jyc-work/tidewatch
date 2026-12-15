@@ -343,13 +343,14 @@ class TestPublishGuard(unittest.TestCase):
             new, final = Path(t) / "new", Path(t) / "dist"
             new.mkdir()
             for i in range(8):
-                (new / f"{i}.html").write_text("x", encoding="utf-8")
+                (new / "stocks" / str(i)).mkdir(parents=True)
+                (new / "stocks" / str(i) / "index.html").write_text("x", encoding="utf-8")
             final.mkdir()
             (final / "old.html").write_text("old", encoding="utf-8")
             ok, msg = publish(new, final, min_pages=6)
             self.assertTrue(ok)
-            self.assertEqual(count_pages(final), 8)
-            self.assertFalse((final / "old.html").exists())
+            self.assertEqual(count_pages(final), 9)
+            self.assertEqual((final / "old.html").read_text(), "old")
 
     def test_publish_preserves_versioned_assets(self):
         with tempfile.TemporaryDirectory() as t:

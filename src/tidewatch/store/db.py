@@ -175,6 +175,7 @@ CREATE TABLE IF NOT EXISTS publish (
   reason            TEXT
 );
 
+CREATE INDEX IF NOT EXISTS idx_stock_day_amount ON stock_daily(trade_date, COALESCE(amount,0) DESC, stock_code);
 CREATE INDEX IF NOT EXISTS idx_sector_daily_date ON sector_daily (trade_date);
 CREATE INDEX IF NOT EXISTS idx_run_ledger_task ON run_ledger (task, trade_date, status);
 CREATE INDEX IF NOT EXISTS idx_kline_symbol ON kline (symbol, trade_date);
@@ -388,7 +389,7 @@ class Store:
         """按成交额排序取头部股票（个股列表页）。"""
         return self.conn.execute(
             "SELECT * FROM stock_daily WHERE trade_date=? "
-            "ORDER BY COALESCE(amount, 0) DESC LIMIT ?",
+            "ORDER BY COALESCE(amount, 0) DESC, stock_code LIMIT ?",
             (trade_date, limit),
         ).fetchall()
 

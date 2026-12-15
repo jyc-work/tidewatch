@@ -500,7 +500,7 @@ class SiteBuilder:
                     (dates["seats"],)),
                 "stocks": self._q(
                     "SELECT stock_code, name, amount, pct_chg FROM stock_daily "
-                    "WHERE trade_date=? ORDER BY COALESCE(amount,0) DESC LIMIT 8",
+                    "WHERE trade_date=? ORDER BY COALESCE(amount,0) DESC, stock_code LIMIT 8",
                     (dates["stocks"],)),
             }
             self._cache[key] = raw
@@ -829,7 +829,7 @@ class SiteBuilder:
     def _stock_rows(self, trade_date: str, top_n: int) -> list[dict]:
         rows = self._q(
             "SELECT * FROM stock_daily WHERE trade_date=? "
-            "ORDER BY COALESCE(amount, 0) DESC LIMIT ?",
+            "ORDER BY COALESCE(amount, 0) DESC, stock_code LIMIT ?",
             (trade_date, top_n),
         )
         out = []
@@ -861,6 +861,17 @@ class SiteBuilder:
             "sector.html": ("sort.js",) if ctx.get("members") else (),
             "person.html": ("sort.js",),
         }
+        # Cache only self-contained detail pages with explicit data dependencies.
+        cache = None
+        if template in ("sector.html","stock.html","person.html"):
+            import json
+            key = json.dumps([self._render_version, template, ctx], ensure_ascii=False,
+                             default=lambda obj: dict(obj) if hasattr(obj,"keys") else str(obj))
+            cache = self._detail_cache / (hashlib.sha256(key.encode()).hexdigest()+".html")
+            if cache.is_file():
+                shutil.copyfile(cache,out_path)
+                self.reused += 1
+                return
         html = self.env.get_template(template).render(
             **ctx, scripts=scripts.get(template, ()))
         from .site_chrome import adapt, hub
@@ -877,6 +888,9 @@ class SiteBuilder:
                                                    follow=self.follow_archive_url)), encoding="utf-8")
         html = adapt(html, path, self.base_path, english=english, tgb=self.tgb_archive_url)
         out_path.write_text(_minify_html(html), encoding="utf-8")
+        if cache:
+            from ..operations import atomic
+            atomic(cache,out_path.read_bytes())
 
     def render_seat_lists(self, locale, i18n, trade_date, locales, current_rows):
         rows = self._q("SELECT DISTINCT trade_date FROM lhb_record WHERE trade_date < ? "
@@ -948,6 +962,12 @@ class SiteBuilder:
     # ---------------- 构建 ----------------
     def build(self, trade_date: str, locales: tuple[str, ...] = SUPPORTED) -> dict:
         self._cache.clear()
+        self.reused = 0
+        self._detail_cache = self.out.parent / (".render-cache-" + self.out.name)
+        root = Path(__file__).parent
+        files = [*root.glob("*.py"), *(root/"templates").glob("*.html")]
+        self._render_version = hashlib.sha256(b"".join(
+            p.read_bytes() for p in sorted(files) if ".sync-conflict-" not in p.name)).hexdigest()
         if self.out.exists():
             shutil.rmtree(self.out)
         (self.out / "assets").mkdir(parents=True, exist_ok=True)
@@ -971,7 +991,7 @@ class SiteBuilder:
         intraday = read_intraday(os.environ.get("TIDEWATCH_INTRADAY_DIR", ""), trade_date)
         for loc in locales:
             pages += self._build_locale(loc, I18n(loc), trade_date, locales, intraday)
-        return {"pages": pages, "out": str(self.out)}
+        return {"pages": pages, "out": str(self.out), "reused": self.reused}
 
     def _build_locale(self, locale: str, i18n: I18n, trade_date: str,
                       locales: tuple[str, ...], intraday: dict | None) -> int:

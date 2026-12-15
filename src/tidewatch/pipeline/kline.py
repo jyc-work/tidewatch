@@ -51,7 +51,7 @@ def run_kline(
     written = 0
     skipped: list[tuple[str, str]] = []
     try:
-        for symbol in symbols:
+        for symbol in dict.fromkeys(symbols):
             kind, _, code = symbol.partition(":")
             count, last = store.conn.execute(
                 "SELECT COUNT(*), MAX(trade_date) FROM kline WHERE symbol=? AND trade_date<=?",

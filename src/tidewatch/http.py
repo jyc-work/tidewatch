@@ -85,7 +85,10 @@ class HttpClient:
         raw_dir: str | Path | None = None,
         use_cache: bool = False,
         trust_env: bool = False,
+        daily_cache: Path | None = None,
     ) -> None:
+        self.daily_cache = daily_cache
+        self.daily_hits = 0
         self.retries = retries
         self.timeout = timeout
         self.daily_max_requests = daily_max_requests
@@ -112,6 +115,11 @@ class HttpClient:
     def _write_cache(self, url: str, text: str, host: str, status: int) -> str:
         """落原始响应，返回 raw_hash。"""
         raw_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        if self.raw_dir and status == 200:
+            from .operations import atomic
+            body = self.raw_dir/"objects"/raw_hash[:2]/raw_hash
+            if not body.exists():
+                atomic(body, text.encode("utf-8"))
         p = self._cache_path(url)
         if p is not None:
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -182,6 +190,24 @@ class HttpClient:
         errors: list[str] = []
         for host in hosts:
             url = f"https://{host}{path}{qs}"
+            shared = None
+            if (self.daily_cache and not self.use_cache and not headers
+                    and host == "money.finance.sina.com.cn"
+                    and path.startswith("/quotes_service/api/json_v2.php/CN_MarketData.getKLineData")):
+                from urllib.parse import parse_qs, urlsplit
+                query = parse_qs(urlsplit(url).query)
+                if (set(query) == {"symbol","scale","ma","datalen"} and query["scale"] == ["240"]
+                        and query["ma"] == ["no"] and query["datalen"][0].isdigit()):
+                    need = int(query["datalen"][0])
+                    shared = self.daily_cache / (hashlib.sha256(query["symbol"][0].encode()).hexdigest()+".json")
+                    try:
+                        value = json.loads(shared.read_bytes())
+                        if (0 <= time.time()-value["time"] < 300 and len(value["rows"]) >= need > 0
+                                and value["symbol"] == query["symbol"][0]):
+                            self.daily_hits += 1
+                            return Fetched(url,host,200,json.dumps(value["rows"][-need:]),0,from_cache=True)
+                    except (OSError,KeyError,ValueError,TypeError):
+                        pass
             if self.use_cache:
                 cached = self._read_cache(url)
                 if cached is not None:
@@ -191,6 +217,16 @@ class HttpClient:
             try:
                 f = self._one(url, host, headers)
                 f_hash = self._write_cache(url, f.text, host, f.status)
+                if shared and f.status == 200:
+                    from .operations import atomic
+                    try:
+                        rows = f.json()
+                        dates = [r["day"] for r in rows]
+                        if rows and dates == sorted(set(dates)) and all(
+                                all(float(r[k]) > 0 for k in ("open","high","low","close")) for r in rows):
+                            atomic(shared,json.dumps(dict(symbol=query["symbol"][0],time=time.time(),rows=rows)).encode())
+                    except (KeyError, ValueError, TypeError, OSError):
+                        pass
                 log.info("fetched %s (%d bytes, host=%s, attempts=%d, hash=%s)",
                          url, len(f.text), host, f.attempts, f_hash[:8])
                 return f

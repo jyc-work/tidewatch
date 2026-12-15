@@ -142,6 +142,12 @@ def panel(prefix: str, english: bool, symbol: str = "") -> str:
     return f'<section class="tw-regulatory" aria-label="{title}"><h2>{title}</h2>{info}</section>'
 
 
+def status_panel(prefix="", english=False):
+    title = "Data availability" if english else "运行状态"
+    return (f'<section class="tw-health" data-health="{escape(prefix)}/workbench/status.json">'
+            f'<h2>{title}</h2><p role="status"></p><ul></ul></section>')
+
+
 def hub(home: str, path: str, prefix: str, english: bool, tgb: str, *, follow: str = "") -> str:
     """Build an entry page with the home shell and only links to available features."""
     head = home[:re.search(r"</head>", home, re.I).end()]
@@ -180,6 +186,7 @@ def hub(home: str, path: str, prefix: str, english: bool, tgb: str, *, follow: s
             '<p class="tw-desk-note" data-desk-jobs-status role="status"></p>'
             '<ul class="tw-desk-rows" data-desk-jobs></ul></section></div>'
         )
+        content += status_panel(prefix, english)
         return adapt(f'{head}<body>{header}<main>{content}</main></body></html>',
                      path, prefix, english=english, tgb=tgb)
     private_follow = follow.startswith("https://")

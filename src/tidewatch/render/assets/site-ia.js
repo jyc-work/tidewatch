@@ -139,3 +139,30 @@ if (desk) {
   }
   loadDesk();
 }
+
+for (const panel of document.querySelectorAll("[data-health]")) {
+  const info = panel.querySelector("p");
+  const english = document.documentElement.lang.startsWith("en");
+  const terms = {"收盘雷达":"Close radar","股池对账":"Pool reconciliation","旧档核验":"Legacy evidence",
+    "快照异常":"Snapshot errors","个股快照":"Stocks","题材":"Themes","龙虎榜":"Trading seats",
+    "行情日线":"Daily prices","行情任务":"Price job","龙虎榜任务":"Seats job","板块任务":"Sector job",
+    "个股任务":"Stock job","图报中心":"Reports","研究计算":"Research","已核验":"Checked",
+    "证据待核":"Unverified","覆盖":"Coverage","归档":"Archived","可评价":"Evaluable",
+    "日有差异":"days with discrepancies","日来源或时间不全":"days without source or time",
+    "日格式异常":"days with invalid format","成功":"Success","失败":"Failed","运行中":"Running",
+    "未通过":"Rejected","待核":"Unknown","行":"rows","日":"days"};
+  const localize = value => english ? Object.entries(terms).reduce(
+    (s, [key, label]) => s.replaceAll(key, label), value) : value;
+  snapshot(panel.dataset.health).then(({updated, rows}) => {
+    info.textContent = english ? "Checked " + updated + " (China time). Latest dates may have partial coverage." : "最近检查 " + updated + "（北京时间） · 日期为各模块最新记录，不代表当日数据完整";
+    for (const [name, day, note] of rows) {
+      const li = document.createElement("li");
+      for (const text of [name, day, note]) {
+        const span = document.createElement("span");
+        span.textContent = localize(text);
+        li.append(span);
+      }
+      panel.querySelector("ul").append(li);
+    }
+  }).catch(() => { info.textContent = english ? "Status unavailable" : "暂时无法获取运行状态"; });
+}

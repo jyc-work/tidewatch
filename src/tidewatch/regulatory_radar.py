@@ -332,7 +332,7 @@ def main() -> int:
     if snapshot.get("date") != day or snapshot.get("phase") != "close" or snapshot.get("status") != "ok":
         parser.error(f"{day} 缺少状态正常的收盘池快照")
     http = HttpClient(retries=1, timeout=8, min_interval=0.8, daily_max_requests=2 * args.maximum + 12,
-                      raw_dir=args.db.parent / "raw" / day, use_cache=args.cache)
+                      daily_cache=Path("data/daily-cache"), raw_dir=args.db.parent / "raw" / day, use_cache=args.cache)
     replay_path = args.db.parent / "replay.json"
     if args.replay:
         replay = backcheck(http, events)

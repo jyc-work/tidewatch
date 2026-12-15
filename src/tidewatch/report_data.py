@@ -76,7 +76,8 @@ def _radar_pools(payload):
 
 def _load_radar(folder, day):
     try:
-        payload = json.loads((folder / f"{day}.json").read_text(encoding="utf-8"))
+        from .operations import check_close
+        payload = check_close(json.loads((folder / f"{day}.json").read_text(encoding="utf-8")), day)
         if (payload["version"] != 1 or payload["date"] != day or payload["phase"] != "close"
                 or payload["status"] != "ok" or not _same_day_close(payload["observed_at"], day)):
             return None

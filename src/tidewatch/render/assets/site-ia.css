@@ -80,3 +80,11 @@ body:has(#preview) select {background:var(--surface); color:var(--text)}
   header.site:has([data-tw-ia]) .lang-switch {display:none}
   html[lang="en"] header.site nav[data-tw-ia] > a {font-size:clamp(10px,3.1vw,13px)}
 }
+
+.tw-health {margin-top:1.5rem;border-top:1px solid var(--line);padding-top:1rem}
+.tw-health h2 {font-size:1rem}
+.tw-health p,.tw-health li span:last-child {color:var(--muted)}
+.tw-health ul {padding:0;list-style:none}
+.tw-health li {display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:.5rem;padding:.65rem 0;border-bottom:1px solid var(--line-soft);font-size:.85rem;font-variant-numeric:tabular-nums}
+.tw-health li span:last-child {text-align:right}
+@media(max-width:500px){.tw-health li {grid-template-columns:1fr 1fr}.tw-health li span:last-child {grid-column:1/-1;text-align:left}}

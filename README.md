@@ -5,6 +5,7 @@ A 股市场图谱：**板块 / 游资 / 资金雷达**。
 
 > 设计文档：[DESIGN.md](DESIGN.md)（v0.6，含全部决策与验收合同）
 > 前端设计：[docs/frontend-design.md](docs/frontend-design.md)（对标 OpenBit）
+> 全站优化：[架构、性能与复用方案](docs/TIDEWATCH_OPTIMIZATION.md) · [实测基线与实施验收](docs/TIDEWATCH_OPTIMIZATION_ACCEPTANCE.md)
 > 变更记录：[CHANGELOG.md](CHANGELOG.md)（每次需求 / 修改都追加）
 
 ## 快速开始
