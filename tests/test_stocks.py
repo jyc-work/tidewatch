@@ -40,3 +40,38 @@ class TestStocks(unittest.TestCase):
                     result = run_stocks(store, http, trade_date=target, max_stocks=2)
                     self.assertEqual(result["written"], 2)
                     self.assertEqual([r["amount"] for r in store.top_stocks(target, 2)], [200, 100])
+    def test_backup_source_checks_close_and_provenance(self):
+        from tidewatch.http import FetchError
+
+        row = dict(symbol="sz000001", code="000001", name="test", trade=10,
+                   amount=2000000, changepercent=1, turnoverratio=3, mktcap=90, nmc=80, pb=2)
+        for stamp, price, amount, valid in (
+            ("20261130150100", "10", "200", True),
+            ("20261130145500", "10", "200", False),
+            ("20261127150100", "10", "200", False),
+            ("20261130150100", "11", "200", False),
+            ("20261130150100", "10", "400", False),
+        ):
+            with self.subTest(stamp=stamp, price=price, amount=amount):
+                store = Store(":memory:")
+                self.addCleanup(store.close)
+                store.init_schema()
+                fields = [""] * 38
+                fields[2], fields[3], fields[30], fields[37] = "000001", price, stamp, amount
+                http = Mock()
+                http.get_with_fallback.side_effect = [
+                    FetchError("disconnected"),
+                    Fetched("", "sina", 200, json.dumps([row]), 1),
+                    Fetched("", "qq", 200, 'v_sz000001="' + "~".join(fields) + '";', 1),
+                ]
+                day = "2026-11-30"
+                if valid:
+                    run_stocks(store, http, trade_date=day, max_stocks=1)
+                    result = store.top_stocks(day, 1)[0]
+                    self.assertEqual(result["source_provider"], "sina+tencent")
+                    self.assertEqual(result["total_mcap"], 900000)
+                    self.assertIsNone(result["pe_ttm"])
+                else:
+                    with self.assertRaises(ValueError):
+                        run_stocks(store, http, trade_date=day, max_stocks=1)
+                    self.assertEqual(store.count_stock_daily(day), 0)
