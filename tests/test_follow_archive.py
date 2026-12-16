@@ -342,3 +342,24 @@ def test_defer_capture_build_keeps_pending_until_publish(tmp_path, monkeypatch):
         assert sync_captures(inbox, database, site, research_url="/follow/", defer_build=True) == 0
         assert database.exists() and not site.exists()
         assert (tmp_path / "follow-build.pending").is_file()
+
+
+def test_calendar_recovery_requires_exact_author_and_day(tmp_path, monkeypatch):
+    from scripts import recover_follow_notes as recovery
+    source = batch()
+    candidates = source.pop("notes")
+    for row in source["calendar"]:
+        row["source_note_id"] = row.pop("note_id")
+    ingest(tmp_path / "archive.sqlite3", source)
+    (tmp_path / "input").mkdir()
+    (tmp_path / "input" / "saved.saz").touch()
+    candidates[1]["author_id"] = "b"
+    candidates[2]["trade_date"] = "2026-12-10"
+    monkeypatch.setattr(recovery, "read_saz", lambda _: {})
+    monkeypatch.setattr(recovery, "observed_batch",
+                        lambda *a, **kw: dict(notes=candidates, list_only_notes=[]))
+    assert recovery.recover(tmp_path, {}) == 4
+    assert not (tmp_path / "follow-build.pending").exists()
+    assert recovery.recover(tmp_path, {}, apply=True) == 4
+    assert (tmp_path / "follow-build.pending").exists()
+    assert recovery.recover(tmp_path, {}) == 0

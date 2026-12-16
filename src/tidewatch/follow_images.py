@@ -101,7 +101,9 @@ def download_screenshots(har: dict, batch: dict) -> None:
 
 
 def backfill_images(database: Path, paths: list[Path], report: Path) -> None:
-    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+    # A prior interrupted import can leave a hot rollback journal. Let SQLite
+    # recover it before reading. mode=rw still refuses a missing database.
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=rw", uri=True, timeout=15)) as db:
         records = _read(db)
     notes = {row["id"]: row for row in records["notes"]}
     urls = {}
