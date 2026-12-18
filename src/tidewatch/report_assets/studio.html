@@ -8,16 +8,28 @@
 <main>
   <h1>图报中心</h1>
   <form aria-label="图报筛选">
-    <label>交易日期 <select id="day" disabled></select></label>
-    <label>模板 <select id="template" disabled></select></label>
-    <label>风格 <select id="theme"><option value="research">金融研究</option><option value="social">自媒体传播</option></select></label>
-    <label>尺寸 <select id="height"><option value="1920">1080 × 1920</option><option value="1440">1080 × 1440</option><option value="1080">1080 × 1080</option></select></label>
+    <div class="picker"><span>交易日期</span><button type="button" data-source="day" aria-haspopup="dialog" disabled>选择日期</button></div>
+    <div class="picker"><span>图报模板</span><button type="button" data-source="template" aria-haspopup="dialog" disabled>选择模板</button></div>
+    <fieldset id="theme"><legend>视觉风格</legend>
+      <label><input type="radio" name="theme" value="research" checked><span><i></i>金融研究</span></label>
+      <label><input type="radio" name="theme" value="social"><span><i></i>自媒体传播</span></label>
+    </fieldset>
+    <fieldset id="height"><legend>图片尺寸</legend>
+      <label><input type="radio" name="height" value="1920" checked><span><b>9:16</b>手机竖屏<small>1080 × 1920</small></span></label>
+      <label><input type="radio" name="height" value="1440"><span><b>3:4</b>图文竖版<small>1080 × 1440</small></span></label>
+      <label><input type="radio" name="height" value="1080"><span><b>1:1</b>方形封面<small>1080 × 1080</small></span></label>
+    </fieldset>
   </form>
+  <select id="day" disabled hidden></select><select id="template" disabled hidden></select>
+  <dialog id="choices" aria-labelledby="choice-title">
+    <div><strong id="choice-title"></strong><button type="button" aria-label="关闭">×</button></div>
+    <section></section>
+  </dialog>
   <div class="studio-toolbar">
     <p id="state" role="status">正在读取归档…</p>
     <div id="links" hidden><a id="preview-link" target="_blank" rel="noopener">打开网页预览</a><a id="download" download>下载高清 PNG</a></div>
   </div>
   <p id="job" role="status" hidden></p>
-  <iframe id="preview" title="图报预览" hidden loading="lazy" sandbox="allow-scripts"></iframe>
+  <img id="preview" alt="图报预览" hidden width="1080" height="1920">
 </main>
 </body></html>

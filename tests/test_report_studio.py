@@ -211,7 +211,10 @@ def test_report_studio_toolbar_and_chart_presentation():
     assert "Report Studio" not in studio_html
     assert 'id="jobs"' not in studio_html and "生成记录" not in studio_html
     studio_js = (assets / "studio.js").read_text(encoding="utf-8")
-    assert 'preview.src = base + variant.html + "?studio-preview=1"' in studio_js
+    assert "preview.src = base + variant.png" in studio_js
+    assert 'name="height" value="1920" checked' in studio_html
+    assert '手机竖屏' in studio_html
+    assert studio_html.count('name="height"') == len(report_studio.HEIGHTS)
     assert 'get("preview-link").href = base + variant.html + "?studio-preview=1"' in studio_js
     assert 'get("jobs").querySelector' not in studio_js
     assert 'id="links" hidden' in studio_html

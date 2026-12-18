@@ -1,6 +1,6 @@
 (function () {
   const get = (id) => document.getElementById(id);
-  const day = get("day"), template = get("template"), theme = get("theme"), height = get("height");
+  const day = get("day"), template = get("template"), {theme, height} = document.querySelector("main form").elements;
   const state = get("state"), job = get("job"), preview = get("preview"), links = get("links");
   const dates = /^\d{4}-\d{2}-\d{2}$/;
   const names = {ready:"数据已齐",partial:"数据覆盖有缺口",missing:"数据缺失"};
@@ -13,18 +13,55 @@
     return response.json();
   }
   function option(value, label) { return new Option(label, value); }
-  function frameSize() { preview.style.height = (Math.min(preview.clientWidth,1080) * Number(height.value) / 1080) + "px"; }
+  const dialog = get("choices");
+  const triggers = document.querySelectorAll(".picker button[data-source]");
+  function syncPickers() {
+    triggers.forEach(button => {
+      const source = get(button.dataset.source);
+      button.disabled = source.disabled;
+      button.textContent = source.disabled ? "暂无数据" : source.selectedOptions[0].text;
+      button.setAttribute("aria-label", button.previousElementSibling.textContent + " " + button.textContent);
+    });
+  }
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+  triggers.forEach(button => button.onclick = () => {
+    const source = get(button.dataset.source);
+    get("choice-title").textContent = button.previousElementSibling.textContent;
+    const list = dialog.querySelector("section");
+    list.replaceChildren(...Array.from(source.options, item => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.textContent = item.text;
+      row.setAttribute("aria-pressed", String(item.selected));
+      row.onclick = () => {
+        dialog.close();
+        if (source.value === item.value) return;
+        source.value = item.value;
+        source.dispatchEvent(new Event("change"));
+      };
+      return row;
+    }));
+    dialog.showModal();
+    list.querySelector('[aria-pressed="true"]').focus();
+  });
   function show() {
+    syncPickers();
     const variant = current?.variants.find(v => v.template === template.value
       && v.theme === theme.value && v.height === Number(height.value));
     links.hidden = preview.hidden = !variant;
-    if (!variant) {preview.removeAttribute("src"); return;}
+    if (!variant) {
+      preview.removeAttribute("src");
+      if (current) state.textContent = "此组合暂无归档图报。";
+      return;
+    }
     const base = day.value + "/" + current.revision + "/";
     get("preview-link").href = base + variant.html + "?studio-preview=1";
     get("download").href = base + variant.png;
     get("download").download = day.value + "-" + variant.png;
-    preview.src = base + variant.html + "?studio-preview=1";
-    frameSize();
+    preview.height = variant.height;
+    preview.alt = variant.title + " · " + day.value;
+    preview.src = base + variant.png;
     state.textContent = names[variant.status] + " · 生成 " + current.generated_at.slice(0,19).replace("T"," ");
     history.replaceState(null,"","?" + new URLSearchParams({date:day.value,template:template.value,
       theme:theme.value,height:height.value}));
@@ -32,6 +69,7 @@
   async function select() {
     const token = ++request, key = day.value;
     const previous = template.value || initial.get("template");
+    template.disabled = true;
     current = null;
     show();
     const task = index.jobs.find(j => j.date === key);
@@ -68,7 +106,9 @@
     } catch (_) { state.textContent = "归档索引暂不可用，稍后刷新重试。"; }
   }
   day.addEventListener("change",select);
-  [template,theme,height].forEach(el=>el.addEventListener("change",show));
-  new ResizeObserver(frameSize).observe(preview);
+  [template,get("theme"),get("height")].forEach(el=>el.addEventListener("change",show));
+  preview.onerror = () => {
+    if (preview.hasAttribute("src")) state.textContent = "图片加载失败，请打开网页预览。";
+  };
   boot();
 })();
