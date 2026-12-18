@@ -56,11 +56,11 @@ sh scripts/report_studio_nas.sh --retry 2026-12-07
 在 NAS 用户的现有 crontab 追加以下任务。时刻为北京时间，已有其他任务保持原样：
 
 ```cron
-20 18 * * 1-5 cd /volume1/docker/Python_Proj/tidewatch && /bin/sh scripts/report_studio_nas.sh --auto >>logs/report-studio.log 2>&1
+30 15 * * 1-5 cd /volume1/docker/Python_Proj/tidewatch && /bin/sh scripts/report_studio_nas.sh --auto >>logs/report-studio.log 2>&1
 10 19 * * 1-5 cd /volume1/docker/Python_Proj/tidewatch && /bin/sh scripts/report_studio_nas.sh --auto >>logs/report-studio.log 2>&1
 ```
 
-任务复用现有龙虎榜和概念板块管道，再读取 SQLite 和资金雷达收盘快照。概念采集使用现有概念列表的前 96 个作为候选，报告以当日已入库概念为范围。第二次运行可重试失败，并在数据补齐后更新归档。已有同一输入版本时直接复用。若数据管道由其他任务统一调度，在本地配置中设置 `TIDEWATCH_REPORT_REFRESH_INPUTS=0`。
+任务复用现有龙虎榜和概念板块管道，再读取 SQLite 和资金雷达收盘快照。概念采集使用现有概念列表的前 96 个作为候选，报告以当日已入库概念为范围。交易日 15:30 开始生成，页面显示实际生成时间。19:10 可重试失败，并在数据补齐后更新归档。已有同一输入版本时直接复用。若数据管道由其他任务统一调度，在本地配置中设置 `TIDEWATCH_REPORT_REFRESH_INPUTS=0`。
 
 公开归档位于 `dist/reports/<交易日>/<版本>/`，当前版本由 `manifest.json` 指向。私有原始输入在 `data/reports/<交易日>/<版本>/inputs.json`。生成失败时保留上一次成功版本，网页「生成记录」能查看最近状态，详细错误查看 NAS 日志，在命令行执行重试。
 

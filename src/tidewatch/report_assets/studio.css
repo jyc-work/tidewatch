@@ -63,10 +63,12 @@ a:focus-visible,summary:focus-visible{outline:2px solid rgba(255,126,140,.48);ou
 #job{margin:0 0 10px;font-size:.86rem}
 #links{display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;gap:10px;margin:0}
 #links a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
-#preview-link{color:var(--ink);background:transparent;border-color:var(--line)}
-#preview-link:hover{color:var(--accent);border-color:var(--accent)}
-#download{font-weight:700;color:#201116;background:var(--accent);border-color:var(--accent)}
-#download:hover{color:#201116;background:var(--accent-hover);border-color:var(--accent-hover)}
+#links a{min-height:46px;font-size:14px;font-weight:700;gap:6px;padding-inline:6px}
+#links #preview-link{color:var(--text,var(--ink));background:var(--surface,var(--card));border-color:var(--muted)}
+#links #preview-link:hover{border-color:currentColor}
+#links #download{color:#200911;background:#ff8592;border-color:#ff8592}
+#links #download:hover{background:#ff9eaa;border-color:#ff9eaa}
+#links svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #preview{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
 @media(max-width:760px){
   .studio-toolbar{align-items:flex-start;flex-direction:column;gap:9px}
